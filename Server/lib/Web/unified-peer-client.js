@@ -14,7 +14,19 @@ function request(config,path,method,body,headers,limit){return new Promise(funct
 // Root-relative resources in both the document and the compiled game client must
 // resolve to the exact compatible client version, without replacing Pearl files.
 function paths(text){return text.replace(/(["'(=])\/(js|css|img|media|lib)\//g,'$1'+PREFIX+'/$2/');}
-function documentHTML(html,session){return require('./unified-native-page').render(html,session);}
+// Render Pearl's local template, styles, images and settings, but use the
+// authority's game protocol implementation. After the preceding UI-only
+// recovery, the locally modified unified-native-game.js was served instead;
+// that client version is not guaranteed to match the remote room handshake.
+// All other static files, including Pearl's custom UI/bridge, remain local.
+function documentHTML(html,session){
+  var output=require('./unified-native-page').render(html,session);
+  var gameClient=/(<script\b[^>]*\bsrc=["'])\/js\/unified-native-game\.js(?:\?[^"']*)?(["'][^>]*>)/i;
+  if(!gameClient.test(output))throw Error('Missing native game script');
+  return output.replace(gameClient,function(_,before,after){
+    return before+PREFIX+'/js/unified-native-game.js?v=pearl-ui-remote-protocol-20261021'+after;
+  });
+}
 exports.paths=paths;exports.documentHTML=documentHTML;exports.readPath=readPath;
 exports.install=function(app,DB,config,services){
   function available(res){if(!config.enabled||!services.secret()){res.status(503).send('연동서버 연결을 아직 설정하지 않았습니다.');return false;}return true;}

@@ -53,11 +53,11 @@ $lib.Classic.turnStart = function(data){
 	$stage.game.items.html($data.mission = data.mission);
 	
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
 	$data._chars = [ data.char, data.subChar ];
 	$data._speed = data.speed;
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
@@ -66,17 +66,18 @@ $lib.Classic.turnStart = function(data){
 		data: data
 	});
 };
-$lib.Classic.turnGoing = function(){
-	if(!$data.room) clearInterval($data._tTime);
-	$data._turnTime -= TICK;
-	$data._roundTime -= TICK;
+$lib.Classic.turnGoing = function(elapsed){
+	if(!$data.room){ stopSmoothTurnTimer(); return; }
+	elapsed = (typeof elapsed === 'number' && isFinite(elapsed)) ? Math.max(0, elapsed) : TICK;
+	$data._turnTime = Math.max(0, $data._turnTime - elapsed);
+	$data._roundTime = Math.max(0, $data._roundTime - elapsed);
 	
-	$stage.game.turnBar
-		.width($data._timePercent())
-		.html(($data._turnTime*0.001).toFixed(1) + L['SECOND']);
-	$stage.game.roundBar
-		.width($data._roundTime/$data.room.time*0.1 + "%")
-		.html(($data._roundTime*0.001).toFixed(1) + L['SECOND']);
+	$stage.game.turnBar.width($data._timePercent());
+	$stage.game.roundBar.width($data._roundTime/$data.room.time*0.1 + "%");
+	var turnText = ($data._turnTime*0.001).toFixed(1) + L['SECOND'];
+	var roundText = ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
+	if($data._peTurnText !== turnText){ $stage.game.turnBar.text(turnText); $data._peTurnText = turnText; }
+	if($data._peRoundText !== roundText){ $stage.game.roundBar.text(roundText); $data._peRoundText = roundText; }
 	
 	if(!$stage.game.roundBar.hasClass("round-extreme")) if($data._roundTime <= 5000) $stage.game.roundBar.addClass("round-extreme");
 };
@@ -89,7 +90,7 @@ $lib.Classic.turnEnd = function(id, data){
 	
 	if($data._turnSound) $data._turnSound.stop();
 	addScore(id, data.score);
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	if(data.ok){
 		checkFailCombo();
 		clearTimeout($data._fail);

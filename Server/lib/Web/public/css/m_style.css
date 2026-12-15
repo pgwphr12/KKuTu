@@ -358,3 +358,37 @@ code{
 	width: 170px;
 	white-space: nowrap;
 }
+
+
+/* P1.1.1b 모바일 Chrome: 최소 360px 고정 및 상단 메뉴 잘림 방지
+   모바일용 m_layout/m_portal 포함 페이지 공통 적용. */
+@media screen and (max-width: 767px) {
+  html, body { width: 100%; max-width: 100%; min-width: 0 !important; box-sizing: border-box; overflow-x: clip; }
+  #Top, #Middle, #Bottom, #Jungle { width: 100% !important; max-width: 100%; min-width: 0 !important; box-sizing: border-box; }
+  #Top { position: relative; height: auto; min-height: 0; }
+  #Middle { margin-top: 8px; }
+  #Bottom { clear: both; }
+  #global-notice { margin-top: 0; }
+  .Menu {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 3px;
+    width: 100%; min-width: 0 !important; height: auto;
+    padding: 4px; margin: 0; box-sizing: border-box;
+  }
+  .Menu .menu-btn {
+    float: none; flex: 0 1 auto; width: auto; min-width: 70px; max-width: 100%;
+    height: auto; min-height: 30px; padding: 5px 7px;
+    line-height: 1.25; font-size: 12px; white-space: normal;
+    box-sizing: border-box;
+  }
+  .Menu .menu-btn:hover, .Menu .menu-btn:active {
+    height: auto; min-height: 30px; padding: 5px 7px;
+  }
+  .Menu #quick-search { display: flex; flex: 1 1 138px; min-width: 0; max-width: 100%; margin: 0; }
+  .Menu #quick-search-tf { flex: 1 1 auto; width: 0; min-width: 0; box-sizing: border-box; height: 30px; }
+  .Menu #quick-search-btn { flex: 0 0 36px; height: 30px; box-sizing: border-box; }
+  .Menu #account { display: flex; flex: 0 1 auto; min-width: 0; margin: 0 0 0 auto; }
+  .Menu #account-info { max-width: 94px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #gn-content { min-width: 0; overflow-wrap: anywhere; }
+  #Background { max-width: 100%; }
+  .bottom-legal { padding: 3px 8px; overflow-wrap: anywhere; }
+}

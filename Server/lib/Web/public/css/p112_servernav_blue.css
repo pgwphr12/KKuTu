@@ -1,0 +1,154 @@
+/* P1.1.2b: original module.pug button geometry, blue colors.
+   KKuTu's original menu buttons are 100px content + 10px padding,
+   no margin between buttons. Do not modify account/login styles. */
+#Top {
+    background-image: none !important;
+    background-color: #7CC4F8 !important;
+}
+.Menu > #menu-item-HOME,
+.Menu > .menu-servernav > #menu-item-SERVERLIST,
+.Menu > #menu-item-PARKEOLRU {
+    display: block;
+    float: left;
+    box-sizing: content-box !important;
+    width: 100px !important;
+    height: 18px !important;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 7px 5px 5px !important;
+    border: 0 !important;
+    border-radius: 0 0 5px 5px !important;
+    background-image: none !important;
+    background-color: #7CC4F8 !important;
+    color: #183B55 !important;
+    font-family: inherit;
+    font-size: 15px !important;
+    font-weight: normal !important;
+    line-height: 18px !important;
+    text-align: center;
+    text-decoration: none !important;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: none;
+    transition: all 200ms ease;
+}
+.Menu > .menu-servernav > #menu-item-SERVERLIST {
+    float: none;
+}
+.Menu > #menu-item-HOME:hover,
+.Menu > .menu-servernav > #menu-item-SERVERLIST:hover,
+.Menu > #menu-item-PARKEOLRU:hover {
+    padding-top: 12px !important;
+    height: auto !important;
+    background-image: none !important;
+    background-color: #55A9E4 !important;
+    color: #183B55 !important;
+    box-shadow: 0 2px 2px #416A86;
+}
+.Menu > #menu-item-HOME:active,
+.Menu > .menu-servernav > #menu-item-SERVERLIST:active,
+.Menu > #menu-item-PARKEOLRU:active {
+    background-color: #398BC6 !important;
+    color: #FFFFFF !important;
+}
+.Menu > #menu-item-HOME:focus-visible,
+.Menu > .menu-servernav > #menu-item-SERVERLIST:focus-visible,
+.Menu > #menu-item-PARKEOLRU:focus-visible {
+    outline: 2px solid #245B85;
+    outline-offset: 1px;
+}
+/* Original menu buttons are adjacent (no added 4px margins). */
+.Menu > .menu-servernav {
+    position: relative;
+    display: block;
+    float: left;
+    box-sizing: border-box;
+    width: 110px;
+    height: 30px;
+    margin: 0 !important;
+    padding: 0;
+    z-index: 110;
+}
+.Menu > .menu-servernav > summary {
+    list-style: none;
+    user-select: none;
+}
+.Menu > .menu-servernav > summary::-webkit-details-marker { display: none; }
+.Menu > .menu-servernav > summary::marker { content: ''; }
+.Menu > .menu-servernav > summary::after {
+    content: '';
+    display: inline-block;
+    margin: 0 0 2px 6px;
+    width: 5px;
+    height: 5px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+}
+.Menu > .menu-servernav[open] > summary::after {
+    transform: rotate(225deg);
+    margin-bottom: -1px;
+}
+.Menu .menu-servernav-panel {
+    display: none;
+    position: absolute;
+    top: 30px;
+    left: 0;
+    width: 153px;
+    padding: 5px;
+    border: 1px solid #74B5E6;
+    border-radius: 0 0 6px 6px;
+    box-sizing: border-box;
+    background: #EEF8FF;
+    box-shadow: 0 5px 10px rgba(25, 63, 99, .18);
+}
+.Menu > .menu-servernav[open] > .menu-servernav-panel { display: block; }
+@media (hover: hover) and (pointer: fine) {
+    .Menu > .menu-servernav:hover > .menu-servernav-panel { display: block; }
+}
+.Menu .menu-servernav-link {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 4px;
+    font-size: 14px;
+    line-height: 20px;
+    color: #123B59;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.Menu .menu-servernav-link:hover,
+.Menu .menu-servernav-link:focus-visible {
+    color: #103650;
+    background-color: #CEE8FA;
+}
+/* The original mobile menu uses a 3px flex gap, not wrapper margins. */
+@media screen and (max-width: 767px) {
+    .Menu > #menu-item-HOME,
+    .Menu > .menu-servernav > #menu-item-SERVERLIST,
+    .Menu > #menu-item-PARKEOLRU {
+        float: none;
+        flex: 0 0 auto;
+        box-sizing: border-box !important;
+        height: 30px !important;
+        padding: 6px 4px !important;
+        font-size: 12px !important;
+        line-height: 18px !important;
+    }
+    .Menu > #menu-item-HOME { width: 70px !important; min-width: 0 !important; }
+    .Menu > .menu-servernav {
+        float: none;
+        flex: 0 0 90px;
+        width: 90px;
+        height: 30px;
+        margin: 0 !important;
+    }
+    .Menu > .menu-servernav > #menu-item-SERVERLIST { width: 90px !important; min-width: 0 !important; }
+    .Menu > #menu-item-PARKEOLRU { width: 100px !important; min-width: 0 !important; }
+    .Menu > #account { margin-left: auto; }
+    .Menu > #menu-item-HOME:hover,
+    .Menu > .menu-servernav > #menu-item-SERVERLIST:hover,
+    .Menu > #menu-item-PARKEOLRU:hover {
+        padding: 6px 4px !important;
+        height: 30px !important;
+    }
+}

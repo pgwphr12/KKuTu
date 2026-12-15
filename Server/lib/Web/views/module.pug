@@ -45,6 +45,15 @@
 		return res.join("").toString();
 	};
 
+//- 상단 사이트 선택 메뉴: 구버전의 펼침 방식만 참고하고 파란색 디자인 적용
+mixin ServerNav()
+	//- PC는 원래처럼 hover로 열고, 터치/키보드는 기본 details 펼침 유지
+	details.menu-servernav(onmouseenter='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) this.open = true;', onmouseleave='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) this.open = false;')
+		summary.menu-btn#menu-item-SERVERLIST(onclick='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches && event.detail > 0) event.preventDefault();') 서버 목록
+		div.menu-servernav-panel
+			a.menu-servernav-link(href='https://kkutu.site/') 끄투사이트
+			a.menu-servernav-link(href='https://site.kkutugame.kr/') 끄투커넥트
+
 mixin Menu()
 	div.Menu
 		- for(i in MENU)
@@ -55,10 +64,8 @@ mixin Menu()
 					div.menu-sub-separator
 					- for(j in MENU[i].sub)
 						div.menu-sub-btn(onclick='location.href = "'+MENU[i].sub[j].href+'";')!= L(MENU[i].sub[j].key)
-		button.menu-btn(id='menu-item-SERVERLIST', onclick='location.href = "https://site.kkutugame.kr/";') 서버 목록(끄투커넥트)
-		div#quick-search
-			input#quick-search-tf(placeholder=L('QUICK_HOLDER'))
-			button#quick-search-btn!= L('QUICK_BTN')
+		+ServerNav()
+		a.menu-btn#menu-item-PARKEOLRU(href='https://www.parkeolru.com/') 박얼루 닷컴
 		div#account
 			span#profile= SESSION.profile ? JSON.stringify(SESSION.profile) : '{}'
 			div#account-info
@@ -66,10 +73,8 @@ mixin Menu()
 mixin MMenu()
 	div.Menu
 		button.menu-btn(id='menu-item-HOME', onclick='location.href = "/";')!= L('HOME')
-		button.menu-btn(id='menu-item-SERVERLIST', onclick='location.href = "https://site.kkutugame.kr/";') 서버 목록(끄투커넥트)
-		div#quick-search
-			input#quick-search-tf(placeholder=L('QUICK_HOLDER'))
-			button#quick-search-btn!= L('QUICK_BTN')
+		+ServerNav()
+		a.menu-btn#menu-item-PARKEOLRU(href='https://www.parkeolru.com/') 박얼루 닷컴
 		div#account
 			span#profile= SESSION.profile ? JSON.stringify(SESSION.profile) : '{}'
 			div#account-info
@@ -86,6 +91,10 @@ mixin separator(len)
 	div(style="float: left; width: 100%; margin: "+len+"px 0px;")
 	
 mixin PageHead(min)
+	//- 공통 비차단 알림: 페이지별 스크립트보다 먼저 등록합니다.
+	link(rel='stylesheet', href='/css/p111b_universal_alert.css?v=112d-unfold-20261210')
+	link(rel='stylesheet', href='/css/p111b_choice_dialog.css?v=112d-unfold-20261210')
+	script(type='text/javascript', src='/js/p111b_universal_alert.js?v=112d-unfold-20261210')
 	if !min
 		link(rel='stylesheet', href=(locals.mobile && !locals.as_pc) ? '/css/m_style.css' : '/css/style.css')
 		link(rel='stylesheet', href='/css/fa.css')
@@ -95,12 +104,20 @@ mixin PageHead(min)
 	
 	if PUBLIC && !SESSION.admin
 		//script(type='text/javascript', src='/js/google.js')
+	script(type='text/javascript', src='/js/p111b_content_filter.js?v=20261026')
 	script(type='text/javascript', src='/js/global.min.js')
 	if !min
 		//script(type='text/javascript', src='/js/facebook.js')
 	if block
 		block
 	link(rel='stylesheet', href='/css/in_'+locals.page.replace("/", "_")+'.css')
+	//- Keep all game-page header metrics unchanged, especially mobile.
+	if ['portal', 'm_portal', 'login', 'loginfail'].indexOf(locals.page) !== -1
+		link(rel='stylesheet', href='/css/p112_tailwind_font.css?v=112d-safe-20261206-2')
+	else if ['kkutu', 'm_kkutu'].indexOf(locals.page) !== -1
+		link(rel='stylesheet', href='/css/p112_lobby_font.css?v=112d-safe-20261206-2')
+	if !min
+		link(rel='stylesheet', href='/css/p112_servernav_blue.css?v=20261108b')
 	script(type='text/javascript', src='/js/in_'+locals.page.replace("/", "_")+'.min.js')
 	
 mixin SearchBox(arg1, arg2)

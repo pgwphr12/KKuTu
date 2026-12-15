@@ -64,14 +64,15 @@ block Middle
 			a.portal-main-link.link-discord(href='javascript:void(0)', title='디스코드 주소 미설정') 디스코드
 	div(style='float: left; width: calc(100% - 4px); border: 2px solid #CCC; margin-top: 10px; background-color: #EEE;')
 		iframe#kkutu-bulletin(width='100%', height='400px', src='/kkutu_bulletin.html')
-	div.partner-section
-		h3.partner-section-title 파트너
-		div#partner-carousel.partner-carousel
-			a.partner-slide(href='https://site.kkutugame.kr', target='_blank', rel='noopener noreferrer', aria-label='끄투커넥트')
-				img(src='/img/partner/1.png', alt='끄투커넥트 파트너 배너')
-			a.partner-slide(href='https://kkutugame.kr', target='_blank', rel='noopener noreferrer', aria-label='끄투게임즈코리아')
-				img(src='/img/partner/2.png', alt='끄투게임즈코리아 파트너 배너')
-	+separator(10)
+	//- PARTNER_DISABLED: 파트너 영역 비활성화. 아래 블록을 원래 들여쓰기로 복구하면 재활성화됩니다.
+		div.partner-section
+			h3.partner-section-title 파트너
+			div#partner-carousel.partner-carousel
+				a.partner-slide(href='https://site.kkutugame.kr', target='_blank', rel='noopener noreferrer', aria-label='끄투커넥트')
+					img(src='/img/partner/1.png', alt='끄투커넥트 파트너 배너')
+				a.partner-slide(href='https://kkutugame.kr', target='_blank', rel='noopener noreferrer', aria-label='끄투게임즈코리아')
+					img(src='/img/partner/2.png', alt='끄투게임즈코리아 파트너 배너')
+		+separator(10)
 
 block Bottom
 	div.bottom-legal!= L('dictionarySupport')

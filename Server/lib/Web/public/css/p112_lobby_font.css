@@ -1,0 +1,10 @@
+/* P1.1.2d game-document allowlist: lobby room-list TEXT ONLY.
+ * Do not add #Top/#Bottom: even changing the mobile menu font shifts #Middle.
+ * Do not set ancestors or add inherit resets to game/dialog widgets.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap');
+#Middle .RoomListBox > .product-title,
+#Middle .RoomListBox > .product-body .rooms-title,
+#Middle .RoomListBox > .product-body .rooms-mode {
+  font-family: "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "NBGothic", sans-serif;
+}

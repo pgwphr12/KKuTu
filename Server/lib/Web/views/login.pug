@@ -30,21 +30,25 @@ html
 				div.login-provider-list
 					each val in loginList
 						- var brandImage = "/img/login/" + val.vendor + ".svg"
-						- if(val.vendor === "naver") brandImage = "/img/login/naver.png"
+						- if(val.vendor === "daldalso") brandImage = "/img/login/daldalso.webp"
+						- if(val.vendor === "naver") brandImage = "/img/login/naver.svg"
 						- if(val.vendor === "discord") brandImage = "/img/login/discord.svg"
 						- if(val.vendor === "roblox") brandImage = "/img/login/roblox-white.svg"
 						- if(val.vendor === "google") brandImage = "/img/login/google.png"
 						- if(val.vendor === "kakao") brandImage = "/img/login/kakao.svg"
+						- if(val.vendor === "osu") brandImage = "/img/login/opu.svg"
+						- if(val.vendor === "kkutugame") brandImage = "https://kkutugame.kr/assets/kkutu-logo-transparent-v2.png"
+						- var brandImageError = "this.onerror=null;this.src='/img/login/' + this.alt + '.svg';"
+						- if(val.vendor === "kkutugame") brandImageError = "this.onerror=null;this.src='/img/login/default.svg';"
 						a.login-provider(href="/login/" + val.vendor, class="login-provider-" + val.vendor, style="color: " + val.fontColor + "; background-color: " + val.color + ";")
 							div.login-provider-icon-wrap
-								img.login-provider-icon(src=brandImage, alt=val.vendor, onerror="this.onerror=null;this.src='/img/login/' + this.alt + '.svg';")
+								img.login-provider-icon(src=brandImage, alt=val.vendor, onerror=brandImageError)
 							div.login-provider-label= L(val.displayName)
 
 		footer.login-footer
 			div.login-footer-inner
 				div.login-footer-left
 					strong 파얼끄투
-					span 비영리 끄투 프리서버
 				div.login-footer-right
 					a(href='/tos.html#terms') 서비스 이용약관
 					a(href='/tos.html#privacy') 개인정보 처리방침

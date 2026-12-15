@@ -72,9 +72,9 @@ $lib.Typing.turnStart = function(data){
 		$lib.Typing.spaceOn();
 	}
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data._roundTime = data.roundTime;
 	playBGM('jaqwi');
 	recordEvent('turnStart', {
@@ -105,7 +105,7 @@ $lib.Typing.turnEnd = function(id, data){
 		drawObtainedScore($uc, $sc);
 		updateScore(id, getScore(id));
 	}else{
-		clearInterval($data._tTime);
+		stopSmoothTurnTimer();
 		$lib.Typing.spaceOff();
 		$stage.game.here.hide();
 		stopBGM();

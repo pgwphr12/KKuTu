@@ -21,8 +21,8 @@ var Lizard = require('../../sub/lizard');
 var DB;
 var DIC;
 
-var ROBOT_CATCH_RATE = [ 0.1, 0.3, 0.5, 0.7, 0.99 ];
-var ROBOT_TYPE_COEF = [ 2000, 1200, 800, 300, 0 ];
+var ROBOT_TYPE_COEF = [ 160, 105, 55, 15, 0 ];
+var ROBOT_ROUND_PORTION = [ 0.55, 0.4, 0.25, 0.12, 0 ];
 var robotTimers = {};
 
 exports.init = function(_DB, _DIC){
@@ -132,8 +132,11 @@ exports.submit = function(client, text){
 			for(i in my.game.robots){
 				if(my.game.roundTime > my.game.robots[i]._delay){
 					clearTimeout(my.game.robots[i]._timer);
-					if(client != my.game.robots[i]) if(Math.random() < ROBOT_CATCH_RATE[my.game.robots[i].level])
-						my.game.robots[i]._timer = setTimeout(my.turnRobot, ROBOT_TYPE_COEF[my.game.robots[i].level], my.game.robots[i], text);
+					if(client != my.game.robots[i]){
+						var other = my.game.robots[i];
+						var lv = Math.max(0, Math.min(4, Number(other.level) || 0));
+						other._timer = setTimeout(my.turnRobot, Math.max(20, text.length * ROBOT_TYPE_COEF[lv]), other, text);
+					}
 				}
 			}
 		}
@@ -179,22 +182,23 @@ exports.getScore = function(text, delay){
 };
 exports.readyRobot = function(robot){
 	var my = this;
-	var level = robot.level;
-	var delay, text;
-	var i;
-	
-	if(!my.game.answer) return;
+	var level = Math.max(0, Math.min(4, Number(robot.level) || 0));
+	var answer = my.game.answer && my.game.answer._id;
+	if(!answer) return;
 	clearTimeout(robot._timer);
-	robot._delay = 99999999;
-	for(i=0; i<2; i++){
-		if(Math.random() < ROBOT_CATCH_RATE[level]){
-			text = my.game.answer._id;
-			delay = my.game.roundTime / 3 * i + text.length * ROBOT_TYPE_COEF[level];
-			robot._timer = setTimeout(my.turnRobot, delay, robot, text);
-			robot._delay = delay;
-			break;
-		}else continue;
-	}
+	// 초보는 충분히 생각한 뒤 답하고 사기 끄투봇은 거의 즉시 답한다.
+	var delay = Math.round(my.game.roundTime * ROBOT_ROUND_PORTION[level]) +
+		answer.length * ROBOT_TYPE_COEF[level] + (level === 4 ? 20 : 0);
+	delay = Math.min(delay, Math.max(20, my.game.roundTime - 150));
+	robot._delay = delay;
+	var roundAt = my.game.roundAt;
+	robot._timer = setTimeout(function(){
+		if(!my.game.late && my.game.roundAt === roundAt &&
+			my.game.winner && !my.game.winner.includes(robot.id) &&
+			my.game.giveup && !my.game.giveup.includes(robot.id)){
+			my.turnRobot(robot, answer);
+		}
+	}, delay);
 };
 function getConsonants(word, lucky){
 	var R = "";

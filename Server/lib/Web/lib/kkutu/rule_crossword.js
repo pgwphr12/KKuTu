@@ -28,7 +28,7 @@ $lib.Crossword.roundReady = function(data, spec){
 	$stage.game.cwcmd.show().css('opacity', 0);
 	drawRound($data.selectedRound);
 	if(!spec) playSound('round_start');
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 };
 $lib.Crossword.turnEnd = function(id, data){
 	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
@@ -133,8 +133,8 @@ $lib.Crossword.turnStart = function(data, spec){
 	}
 	$(".rounds label").on('click', $lib.Crossword.onRound);
 	$lib.Crossword.drawDisplay();
-	clearInterval($data._tTime);
-	$data._tTime = addInterval(turnGoing, TICK);
+	stopSmoothTurnTimer();
+	startSmoothTurnTimer();
 	playBGM('jaqwi');
 };
 $lib.Crossword.turnGoing = $lib.Jaqwi.turnGoing;

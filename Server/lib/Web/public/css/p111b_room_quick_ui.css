@@ -1,0 +1,345 @@
+/* 파얼끄투 P1.1.1b: 방 만들기 / 빠른 입장 리디자인 */
+#QuickDiag,
+#RoomDiag {
+  box-sizing: border-box !important;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 16px);
+  min-width: 0 !important;
+  overflow: hidden;
+  padding: 8px 10px 10px;
+  background: #f7f8f4 !important;
+}
+#QuickDiag .dialog-head,
+#RoomDiag .dialog-head {
+  height: 25px;
+  min-height: 25px;
+  margin-bottom: 8px;
+  padding: 4px 6px !important;
+  box-sizing: border-box;
+  border-bottom: 1px solid #d8ddd0 !important;
+}
+#QuickDiag .dialog-head .dialog-title,
+#RoomDiag .dialog-head .dialog-title {
+  width: calc(100% - 28px) !important;
+  font-size: 14px;
+  line-height: 15px;
+}
+#QuickDiag .dialog-body,
+#RoomDiag .dialog-body {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 33px);
+  min-height: 0;
+  overflow: hidden;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+#QuickDiag .rq-content,
+#RoomDiag .rq-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 3px;
+  scrollbar-width: thin;
+}
+#QuickDiag .rq-section,
+#RoomDiag .rq-section {
+  margin-bottom: 10px;
+  padding: 10px 11px 11px;
+  border: 1px solid #dde5d8;
+  border-radius: 10px;
+  background: #fcfcfa;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7);
+}
+#QuickDiag .rq-section-title,
+#RoomDiag .rq-section-title {
+  display: block;
+  margin: 0 0 9px;
+  padding: 0 0 6px;
+  border-bottom: 1px dashed #d8e0d3;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #465344;
+  text-align: left;
+}
+#QuickDiag .rq-row,
+#RoomDiag .rq-row,
+#QuickDiag .rq-info-box,
+#RoomDiag .rq-info-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 2px;
+  box-sizing: border-box;
+}
+#QuickDiag .rq-row + .rq-row,
+#RoomDiag .rq-row + .rq-row,
+#QuickDiag .rq-row + .rq-info-box,
+#RoomDiag .rq-row + .rq-info-box,
+#QuickDiag .rq-info-box + .rq-row,
+#RoomDiag .rq-info-box + .rq-row,
+#QuickDiag .rq-option-grid + .rq-info-box,
+#RoomDiag .rq-option-grid + .rq-info-box {
+  border-top: 1px solid #eef2eb;
+}
+#QuickDiag .rq-label-group,
+#RoomDiag .rq-label-group {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#QuickDiag .rq-label,
+#RoomDiag .rq-label {
+  display: block;
+  color: #253024;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+#QuickDiag .rq-desc,
+#RoomDiag .rq-desc {
+  display: block;
+  margin-top: 2px;
+  color: #72806d;
+  font-size: 11px;
+  line-height: 15px;
+}
+#QuickDiag .rq-input-wrap,
+#RoomDiag .rq-input-wrap {
+  flex: 1 1 185px;
+  min-width: 0;
+}
+#QuickDiag input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#RoomDiag input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#QuickDiag select,
+#RoomDiag select {
+  float: none !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 4px 10px !important;
+  border-radius: 7px;
+  font-size: 13px;
+}
+#RoomDiag #room-limit,
+#RoomDiag #room-round {
+  max-width: 100px;
+}
+#QuickDiag .rq-info-box,
+#RoomDiag .rq-info-box {
+  display: block;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: #f1f5ee;
+  color: #566453;
+  font-size: 11px;
+  line-height: 1.55;
+}
+#QuickDiag #quick-status,
+#QuickDiag #quick-queue,
+#RoomDiag #game-mode-expl {
+  width: 100%;
+  min-height: 18px;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  line-height: inherit;
+  text-align: left;
+}
+#QuickDiag .rq-option-grid,
+#RoomDiag .rq-option-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 7px 10px;
+  width: 100%;
+}
+#QuickDiag .rq-option-grid .dialog-opt,
+#RoomDiag .rq-option-grid .dialog-opt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 7px 9px;
+  box-sizing: border-box;
+  background: #f7faf5;
+  border: 1px solid #e2e9df;
+  border-radius: 7px;
+  width: 100% !important;
+}
+#QuickDiag .rq-option-grid .dialog-opt input,
+#RoomDiag .rq-option-grid .dialog-opt input {
+  flex: 0 0 auto;
+  display: inline-block !important;
+  float: none !important;
+  position: static !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: #6a9b62;
+}
+#QuickDiag .rq-option-grid .dialog-opt label,
+#RoomDiag .rq-option-grid .dialog-opt label {
+  display: inline !important;
+  float: none !important;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #273324;
+}
+#RoomDiag #room-injpick-panel {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+}
+#RoomDiag #room-injeong-pick {
+  margin-left: auto;
+  min-width: 110px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid #b8cab2;
+  background: #edf3e8;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2f442a;
+  cursor: pointer;
+}
+#QuickDiag .rq-footer,
+#RoomDiag .rq-footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid #dbe3d6;
+  background: #f7f8f4;
+}
+#QuickDiag .rq-footer button,
+#RoomDiag .rq-footer button {
+  float: none !important;
+  box-sizing: border-box !important;
+  min-width: 96px;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 5px 16px !important;
+  border-radius: 7px;
+  border: 1px solid #598855;
+  background: #6b9f66;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+@media (max-width: 450px) {
+  #QuickDiag, #RoomDiag { padding: 6px 7px 8px; }
+  #QuickDiag .rq-section, #RoomDiag .rq-section { padding: 9px; }
+  #QuickDiag .rq-option-grid, #RoomDiag .rq-option-grid { gap: 6px 8px; }
+  #QuickDiag .rq-option-grid .dialog-opt,
+  #RoomDiag .rq-option-grid .dialog-opt { padding: 6px 7px; }
+  #QuickDiag .rq-label, #RoomDiag .rq-label { font-size: 12.5px; }
+  #QuickDiag .rq-desc, #RoomDiag .rq-desc { font-size: 10.5px; }
+}
+
+/* 2026-10-20: 작은 창 / 낮은 해상도에서도 확인 버튼을 항상 표시 */
+#RoomDiag {
+  width: min(378px, calc(100vw - 18px)) !important;
+  height: min(430px, calc(100vh - 18px)) !important;
+  padding: 5px 8px 8px !important;
+}
+#QuickDiag {
+  width: min(358px, calc(100vw - 18px)) !important;
+  height: min(268px, calc(100vh - 18px)) !important;
+  padding: 5px 8px 8px !important;
+}
+#RoomDiag .dialog-head,
+#QuickDiag .dialog-head {
+  height: 22px !important;
+  min-height: 22px;
+  margin-bottom: 5px;
+  padding: 3px 5px !important;
+}
+#RoomDiag .dialog-body,
+#QuickDiag .dialog-body {
+  height: calc(100% - 27px) !important;
+  min-height: 0 !important;
+}
+#RoomDiag .rq-section,
+#QuickDiag .rq-section {
+  padding: 7px 9px 8px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+#RoomDiag .rq-section-title,
+#QuickDiag .rq-section-title {
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+}
+#RoomDiag .rq-row,
+#QuickDiag .rq-row,
+#RoomDiag .rq-info-box,
+#QuickDiag .rq-info-box {
+  min-height: 27px;
+  padding: 3px 1px;
+  gap: 8px;
+}
+#RoomDiag .rq-label,
+#QuickDiag .rq-label { font-size: 12.5px; }
+#RoomDiag .rq-desc,
+#QuickDiag .rq-desc { font-size: 10.5px; line-height: 14px; }
+#RoomDiag input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#QuickDiag input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#RoomDiag select,
+#QuickDiag select {
+  height: 29px !important;
+  min-height: 29px !important;
+  padding: 3px 8px !important;
+  font-size: 12.5px;
+}
+#RoomDiag .rq-option-grid,
+#QuickDiag .rq-option-grid { gap: 5px 7px; }
+#RoomDiag .rq-option-grid .dialog-opt,
+#QuickDiag .rq-option-grid .dialog-opt {
+  min-height: 29px;
+  padding: 4px 6px;
+  gap: 5px;
+}
+#RoomDiag .rq-option-grid .dialog-opt label,
+#QuickDiag .rq-option-grid .dialog-opt label { font-size: 12px; }
+#RoomDiag .rq-info-box,
+#QuickDiag .rq-info-box {
+  padding: 6px 8px;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+#RoomDiag .rq-footer,
+#QuickDiag .rq-footer { padding-top: 5px; margin-top: 3px; }
+#RoomDiag .rq-footer button,
+#QuickDiag .rq-footer button {
+  height: 30px !important;
+  min-height: 30px !important;
+  min-width: 85px;
+  font-size: 12.5px;
+  padding: 3px 12px !important;
+}
+#RoomDiag .rq-content,
+#QuickDiag .rq-content { overscroll-behavior: contain; }
+@media (max-height: 380px) {
+  #RoomDiag .rq-section, #QuickDiag .rq-section { padding: 5px 7px; }
+  #RoomDiag .rq-section-title, #QuickDiag .rq-section-title { margin-bottom: 3px; }
+}
+
+/* 모바일 좁은 화면/주소창 변동 대응 */
+@supports (height: 100dvh) {
+  #RoomDiag { height: min(430px, calc(100dvh - 18px)) !important; }
+  #QuickDiag { height: min(268px, calc(100dvh - 18px)) !important; }
+}

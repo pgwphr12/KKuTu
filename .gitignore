@@ -1,31 +1,40 @@
-# Install artifacts
-**/node_modules/
-.vscode/
-.idea/
-
-# Credentials and deployment configs: use *.example.json instead
+Client/node_modules
+Server/node_modules
+Server/lib/node_modules
 Server/lib/sub/auth.json
 Server/lib/sub/global.json
-Server/lib/sub/unified.json
-Server/lib/sub/*복사본*
+.vscode
+# Deployment secrets and local data
 .env
 .env.*
-!*.env.example
-ssl/*
-!ssl/.gitkeep
-*.pem
-*.p12
-*.pfx
+!.env.example
+/Server/lib/sub/global.json
+/Server/lib/sub/auth.json
+/Server/lib/sub/unified.json
+/Server/lib/sub/kkutugame-oauth.json
+/settings.json
+/ssl/
+/local/
 *.key
-*.crt
-
-# Runtime/backup data
+*.pem
+*.pfx
+*.p12
 *.log
+*.dump
 *.bak
-*.backup
-*.swp
-*.tmp
-Server/run.bat
-Server/lib/Web/public/roblox-oauth-review.mp4
+/Server/lib/sub/pub.txt
+node_modules/
 
-# Do not ignore built public/js: it contains custom sound-upload logic
+# Locally supplied data/assets must be reviewed before git add.
+/Server/lib/data/proverbs.txt
+
+# Never replace the tracked schema-only db.sql with a production dump.
+/DB/private/
+*.sql.gz
+*.sql.zip
+/Server/lib/Web/public/dl/
+/Server/lib/Web/public/img/login/
+/Server/lib/Web/public/img/partner/
+/Server/lib/Web/public/roblox-oauth-review.mp4
+*.old
+*.mc-editor-original

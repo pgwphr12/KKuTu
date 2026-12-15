@@ -17,6 +17,7 @@
  */
 
 var File	 = require("fs");
+var Path	 = require("path");
 var MainDB	 = require("../db");
 var GLOBAL	 = require("../../sub/global.json");
 var JLog	 = require("../../sub/jjlog");
@@ -114,9 +115,26 @@ Server.get("/gwalli/kkututheme", function(req, res){
 Server.get("/gwalli/kkutuhot", function(req, res){
 	if(!checkAdmin(req, res)) return;
 	
-	File.readFile(GLOBAL.KKUTUHOT_PATH, function(err, file){
-		var data = JSON.parse(file.toString());
-		
+	File.readFile(getKKuTuHotPath(), "utf8", function(err, file){
+		var data = {};
+
+		// A newly installed server may not have a ranking snapshot yet.
+		if(err && err.code !== "ENOENT"){
+			JLog.error("[ADMIN] Failed to read kkutuhot.json: " + err);
+			return res.status(500).send({ error: "Cannot read the ranking snapshot." });
+		}
+		if(!err){
+			try{
+				data = JSON.parse(file);
+				if(!data || typeof data !== "object" || Array.isArray(data)){
+					throw new Error("Ranking snapshot must be a JSON object.");
+				}
+			}catch(parseErr){
+				JLog.error("[ADMIN] Invalid kkutuhot.json: " + parseErr);
+				return res.status(500).send({ error: "Invalid ranking snapshot JSON." });
+			}
+		}
+
 		parseKKuTuHot().then(function($kh){
 			res.send({ prev: data, data: $kh });
 		});
@@ -135,7 +153,7 @@ Server.get("/gwalli/shop/:key", function(req, res){
 });
 Server.post("/gwalli/injeong", function(req, res){
 	if(!checkAdmin(req, res)) return;
-	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
+	if(!GLOBAL.PASS || req.body.pw !== GLOBAL.PASS) return res.sendStatus(400);
 	
 	var list = JSON.parse(req.body.list).list;
 	var themes;
@@ -161,7 +179,7 @@ Server.post("/gwalli/injeong", function(req, res){
 Server.post("/gwalli/kkutudb", onKKuTuDB);
 function onKKuTuDB(req, res){
 	if(!checkAdmin(req, res)) return;
-	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
+	if(!GLOBAL.PASS || req.body.pw !== GLOBAL.PASS) return res.sendStatus(400);
 	
 	var theme = req.body.theme;
 	var list = req.body.list;
@@ -196,7 +214,7 @@ function onKKuTuDB(req, res){
 }
 Server.post("/gwalli/kkutudb/:word", function(req, res){
 	if(!checkAdmin(req, res)) return;
-	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
+	if(!GLOBAL.PASS || req.body.pw !== GLOBAL.PASS) return res.sendStatus(400);
 	var TABLE = MainDB.kkutu[req.body.lang];
 	var data = JSON.parse(req.body.data);
 	
@@ -216,7 +234,7 @@ Server.post("/gwalli/kkutudb/:word", function(req, res){
 });
 Server.post("/gwalli/kkutuhot", function(req, res){
 	if(!checkAdmin(req, res)) return;
-	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
+	if(!GLOBAL.PASS || req.body.pw !== GLOBAL.PASS) return res.sendStatus(400);
 	
 	noticeAdmin(req);
 	parseKKuTuHot().then(function($kh){
@@ -227,14 +245,25 @@ Server.post("/gwalli/kkutuhot", function(req, res){
 				obj[$kh[i][j]._id] = $kh[i][j].hit;
 			}
 		}
-		File.writeFile(GLOBAL.KKUTUHOT_PATH, JSON.stringify(obj), function(err){
-			res.send(err);
+		var hotPath = getKKuTuHotPath();
+		File.mkdir(Path.dirname(hotPath), { recursive: true }, function(dirErr){
+			if(dirErr){
+				JLog.error("[ADMIN] Failed to create ranking directory: " + dirErr);
+				return res.status(500).send({ error: "Cannot create ranking directory." });
+			}
+			File.writeFile(hotPath, JSON.stringify(obj), "utf8", function(err){
+				if(err){
+					JLog.error("[ADMIN] Failed to save kkutuhot.json: " + err);
+					return res.status(500).send({ error: "Cannot save ranking snapshot." });
+				}
+				res.send("OK");
+			});
 		});
 	});
 });
 Server.post("/gwalli/users", function(req, res){
 	if(!checkAdmin(req, res)) return;
-	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
+	if(!GLOBAL.PASS || req.body.pw !== GLOBAL.PASS) return res.sendStatus(400);
 	
 	var list = JSON.parse(req.body.list).list;
 	
@@ -245,7 +274,7 @@ Server.post("/gwalli/users", function(req, res){
 });
 Server.post("/gwalli/shop", function(req, res){
 	if(!checkAdmin(req, res)) return;
-	if(req.body.pw != GLOBAL.PASS) return res.sendStatus(400);
+	if(!GLOBAL.PASS || req.body.pw !== GLOBAL.PASS) return res.sendStatus(400);
 	
 	var list = JSON.parse(req.body.list).list;
 	
@@ -258,6 +287,17 @@ Server.post("/gwalli/shop", function(req, res){
 });
 
 };
+// Preserve explicitly configured paths. The stock Linux path is not suitable
+// for Windows: keep the ranking snapshot within this server's data directory.
+function getKKuTuHotPath(){
+	var configured = GLOBAL.KKUTUHOT_PATH;
+	var localFile = Path.resolve(__dirname, "../../../data/kkutuhot.json");
+	if(typeof configured !== "string" || !configured.trim()) return localFile;
+	if(process.platform === "win32" && /^[\\/]kkutu[\\/]data[\\/]kkutuhot\.json$/i.test(configured)){
+		return localFile;
+	}
+	return configured;
+}
 function noticeAdmin(req, ...args){
 	JLog.info(`[ADMIN] ${req.originalUrl} ${req.ip} | ${args.join(' | ')}`);
 }

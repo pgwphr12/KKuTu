@@ -46,7 +46,6 @@
 			var i, j, count;
 
 			e.preventDefault();
-			if(!isLoggedIn()){window.location.assign("/login");return false;}
 			if(!Array.isArray(LIST)){
 				alert(L['serverWait'] || '서버 목록을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');
 				seekServers();
@@ -109,8 +108,7 @@
 				);
 				if (status != "x") $e.on('click', function (e) {
 					e.preventDefault();
-					if(!isLoggedIn()){window.location.assign("/login");return false;}
-					window.location.assign("/?server=" + i);
+							window.location.assign("/?server=" + i);
 				}); else $e.children(".server-enter").html("-");
 			});
 			$stage.total.html("&nbsp;" + L['TOTAL'] + " " + sum + L['MN']);

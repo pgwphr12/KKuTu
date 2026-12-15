@@ -21,3 +21,15 @@ html.unified-peer .GameBox .game-body{clear:both;width:100%;height:auto!importan
 #ShieldStatus,#TurnHint{width:100%;float:none!important}#TurnHint button{float:none}#DraftStatus{float:none!important}
 
 html.unified-peer .GameBox .game-input{flex-wrap:wrap;align-items:center;gap:4px}html.unified-peer #game-input{width:auto!important;flex:1;min-width:0}#UnifiedWordSubmit{flex:0 0 60px;margin:0}#DraftStatus{flex:0 0 100%}
+
+/* P1.1.1b integration controls inside compact room dialog. */
+html.unified-peer #RoomDiag .unified-room-extra .rq-row {display:flex;align-items:center;gap:8px;}
+html.unified-peer #RoomDiag #unified-shield-row,
+html.unified-peer #RoomDiag #unified-wordbook-row {width:100%;height:auto!important;clear:both;padding:7px 2px;}
+html.unified-peer #RoomDiag .unified-room-extra .rq-label-group {min-width:0;flex:1 1 auto;}
+html.unified-peer #RoomDiag .unified-room-extra .rq-input-wrap {flex:0 0 130px;min-width:0;}
+html.unified-peer #RoomDiag .unified-room-extra input,
+html.unified-peer #RoomDiag .unified-room-extra select {width:100%!important;min-width:0;}
+html.unified-peer #RoomDiag #unified-wordbook-row .rq-input-wrap {flex:1 1 120px;}
+html.unified-peer #RoomDiag #unified-wordbook-detail {flex:0 0 auto;min-width:84px;min-height:30px;padding:5px 8px;white-space:nowrap;border:1px solid #b8cab2;border-radius:7px;background:#edf3e8;color:#2f442a;cursor:pointer;}
+@media(max-width:450px){html.unified-peer #RoomDiag .unified-room-extra .rq-row{gap:6px;flex-wrap:wrap;}html.unified-peer #RoomDiag #unified-shield-row .rq-input-wrap{flex:0 0 90px;}html.unified-peer #RoomDiag #unified-wordbook-row .rq-input-wrap{flex:1 1 130px;}}

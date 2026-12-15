@@ -1,0 +1,279 @@
+/* P1.1.1b 가로형 다이얼로그: 최신 설정/방만들기/빠른입장 구조만 조정 */
+#SettingDiag, #RoomDiag, #QuickDiag { max-width: calc(100vw - 16px) !important; max-height: calc(100vh - 16px) !important; }
+#SettingDiag .dialog-body, #RoomDiag .dialog-body, #QuickDiag .dialog-body { display:flex; flex-direction:column; overflow:hidden; min-height:0; }
+#SettingDiag .setting-content,
+#RoomDiag .rq-content,
+#QuickDiag .rq-content {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 10px; align-content:start; align-items:start; overflow-y:auto; overflow-x:hidden; min-height:0; scrollbar-width:thin;}
+#SettingDiag .setting-section,
+#RoomDiag .rq-section,
+#QuickDiag .rq-section {min-width:0; margin:0; padding:9px 10px;}
+#SettingDiag .setting-row, #SettingDiag .setting-range-row, #SettingDiag .setting-action-row,
+#RoomDiag .rq-row, #QuickDiag .rq-row {min-height:29px; padding:4px 2px; gap:7px;}
+#SettingDiag .setting-desc, #RoomDiag .rq-desc, #QuickDiag .rq-desc {font-size:10px; line-height:14px;}
+#SettingDiag .setting-section-title, #RoomDiag .rq-section-title, #QuickDiag .rq-section-title { margin-bottom:5px; padding-bottom:5px; }
+#SettingDiag .setting-label, #RoomDiag .rq-label, #QuickDiag .rq-label {font-size:12px; line-height:17px;}
+#SettingDiag .setting-control {min-width:22px;}
+#SettingDiag .setting-input-wrap {flex:1 1 125px;}
+#SettingDiag .setting-line, #SettingDiag .setting-action-row {min-width:0;}
+#SettingDiag .setting-section:nth-child(1){grid-column:1;grid-row:1 / span 2;}
+#SettingDiag .setting-section:nth-child(2){grid-column:2;grid-row:1;}
+#SettingDiag .setting-section:nth-child(3){grid-column:2;grid-row:2;}
+#SettingDiag .setting-section:nth-child(4){grid-column:1 / -1;grid-row:3;}
+#SettingDiag .setting-section:nth-child(4) .setting-full-row {min-height:35px;}
+#SettingDiag .setting-hint{margin-top:4px;padding:5px 8px;font-size:10px;}
+#RoomDiag .rq-section:nth-child(1){grid-column:1;grid-row:1;}
+#RoomDiag .rq-section:nth-child(2){grid-column:2;grid-row:1;}
+#RoomDiag .rq-section:nth-child(3){grid-column:1 / -1;grid-row:2;}
+#RoomDiag .rq-option-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 7px;}
+#RoomDiag .rq-option-grid .dialog-opt, #QuickDiag .rq-option-grid .dialog-opt {min-height:29px;padding:4px 6px;}
+#RoomDiag .rq-info-box, #QuickDiag .rq-info-box {padding:5px 7px;font-size:10.5px;}
+#RoomDiag .rq-input-wrap {flex-basis:115px;}
+#RoomDiag #room-injpick-panel {grid-column:1 / -1;}
+#RoomDiag .unified-room-extra{grid-column:1 / -1;}
+#RoomDiag .unified-room-extra .rq-row{min-width:0;}
+#QuickDiag .rq-section:nth-child(1){grid-column:1;grid-row:1;}
+#QuickDiag .rq-section:nth-child(2){grid-column:2;grid-row:1;}
+#QuickDiag .rq-option-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+#SettingDiag .setting-actions, #RoomDiag .rq-footer, #QuickDiag .rq-footer {flex:0 0 auto; margin-top:5px; padding-top:6px;}
+@media(max-width:580px){
+  #SettingDiag .setting-content, #RoomDiag .rq-content, #QuickDiag .rq-content{display:block;}
+  #SettingDiag .setting-section, #RoomDiag .rq-section, #QuickDiag .rq-section{margin-bottom:7px;}
+  #RoomDiag .rq-option-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-height:450px){
+ #SettingDiag .dialog-head, #RoomDiag .dialog-head,#QuickDiag .dialog-head{margin-bottom:3px;}
+ #SettingDiag .setting-section,#RoomDiag .rq-section,#QuickDiag .rq-section{padding:6px 8px;}
+}
+
+/* P1.1.1b 개인 음원 UI 폭 문제 수정 — 이전 395px 폭 제한보다 나중에 적용됨. */
+#SettingDiag {
+  width: min(760px, calc(100vw - 16px)) !important;
+  max-width: calc(100vw - 16px) !important;
+}
+/* 화면이 작은 경우 2열을 억지로 유지하지 않고 각 항목에 충분한 가로폭을 할당. */
+@media (max-width: 740px) {
+  #SettingDiag .setting-content {
+    display: block;
+    grid-template-columns: none;
+  }
+  #SettingDiag .setting-section {
+    margin-bottom: 8px;
+  }
+}
+/* 설명은 단어 중간이 잘리지 않고 자연스럽게 줄바꿈되도록 처리. */
+#SettingDiag #personal-audio-row {
+  min-width: 0;
+  align-items: center;
+}
+#SettingDiag #personal-audio-row .setting-label-group {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#SettingDiag #personal-audio-row .setting-desc {
+  overflow-wrap: break-word;
+  word-break: keep-all;
+  white-space: normal;
+}
+#SettingDiag #personal-audio-row .setting-input-wrap {
+  flex: 0 0 132px;
+  width: 132px;
+  min-width: 132px;
+}
+#SettingDiag #personal-audio-open {
+  min-width: 132px;
+  white-space: nowrap;
+  word-break: keep-all;
+}
+@media (max-width: 390px) {
+  #SettingDiag #personal-audio-row { flex-wrap: wrap; }
+  #SettingDiag #personal-audio-row .setting-label-group { flex: 1 1 100%; }
+  #SettingDiag #personal-audio-row .setting-input-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+  #SettingDiag #personal-audio-open { min-width: 0; }
+}
+
+/* P1.1.1b 방 만들기 / 빠른 입장 가로폭 수정 — 오래된 컴팩트 폭 제한(378/358px)을 재정의. */
+#RoomDiag {
+  width: min(790px, calc(100vw - 20px)) !important;
+  max-width: calc(100vw - 20px) !important;
+}
+#QuickDiag {
+  width: min(680px, calc(100vw - 20px)) !important;
+  max-width: calc(100vw - 20px) !important;
+}
+/* 폭이 충분할 때 2열, 좁을 때는 각 옵션의 최소 가로폭을 보장하기 위해 1열. */
+@media (max-width: 800px) {
+  #RoomDiag .rq-content {
+    display: block;
+    grid-template-columns: none;
+  }
+  #RoomDiag .rq-section { margin-bottom: 8px; }
+}
+@media (max-width: 700px) {
+  #QuickDiag .rq-content {
+    display: block;
+    grid-template-columns: none;
+  }
+  #QuickDiag .rq-section { margin-bottom: 8px; }
+}
+/* 작은 화면에서는 특수 규칙 글자가 억지로 3열에 들어가지 않도록 조정. */
+@media (max-width: 700px) {
+  #RoomDiag .rq-option-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  #RoomDiag .rq-row, #QuickDiag .rq-row {
+    flex-wrap: wrap;
+  }
+  #RoomDiag .rq-row > .rq-label-group,
+  #QuickDiag .rq-row > .rq-label-group,
+  #RoomDiag .rq-row > .rq-input-wrap,
+  #QuickDiag .rq-row > .rq-input-wrap {
+    flex: 1 1 100%;
+  }
+  #RoomDiag .rq-option-grid,
+  #QuickDiag .rq-option-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+
+/* P1.1.1b 모바일 Chrome 반응형 패치: 마지막 선언으로 PC 고정 폭을 재정의 */
+@media screen and (max-width: 767px) {
+  html, body { min-width: 0 !important; width: 100%; max-width: 100%; overflow-x: clip; }
+  #Top, #Middle, #Bottom, #Jungle { min-width: 0 !important; max-width: 100%; }
+  #Middle { width: 100% !important; box-sizing: border-box; }
+
+  /* PC 디자인에서 남아 있던 1010px 메뉴 폭 해제 */
+  .kkutu-menu {
+    float: none !important; display: flex; flex-wrap: wrap; align-items: center;
+    width: 100% !important; height: auto !important; gap: 4px;
+    margin: 0 0 6px !important; padding: 3px 5px !important;
+    box-sizing: border-box !important;
+  }
+  .kkutu-menu button {
+    float: none !important; flex: 1 0 auto; width: auto !important;
+    min-width: 33px; max-width: 100%; height: 32px !important;
+    margin: 0 !important; padding: 3px 6px !important;
+    box-sizing: border-box !important; font-size: 12px;
+    white-space: nowrap;
+  }
+  .kkutu-menu button.tiny-menu, .kkutu-menu .tiny-menu {
+    flex: 0 0 32px; min-width: 32px; width: 32px !important;
+  }
+  .kkutu-menu button:hover, .kkutu-menu button.toggled { height: 32px !important; margin: 0 !important; transform: none !important; }
+
+  /* 로비/게임/상점 패널의 790px 및 1000px 강제 폭 제거 */
+  .RoomListBox, .UserListBox, .MeBox, .ChatBox,
+  .RoomBox, .GameBox, .ShopBox {
+    float: none !important; clear: both;
+    display: block; width: calc(100% - 12px) !important;
+    max-width: calc(100% - 12px) !important;
+    min-width: 0 !important; margin: 5px 6px !important;
+    box-sizing: border-box !important;
+  }
+  .RoomListBox { height: min(55vh, 420px) !important; min-height: 250px; }
+  .RoomListBox .product-body {
+    box-sizing: border-box !important; width: 100% !important;
+    height: calc(100% - 23px) !important; overflow-x: hidden; overflow-y: auto;
+  }
+  .UserListBox { height: 154px !important; }
+  .UserListBox .product-body {
+    box-sizing: border-box !important; width: 100% !important;
+    height: 120px !important; overflow-y: auto; overflow-x: hidden;
+  }
+  .MeBox { min-height: 190px; height: auto !important; }
+  .RoomBox { min-height: 225px; height: auto !important; }
+  .GameBox { min-height: 410px; height: auto !important; }
+  .ShopBox { min-height: 300px; height: auto !important; }
+  .RoomBox .product-body, .GameBox .product-body,
+  .ShopBox .product-body, .MeBox .product-body, .ChatBox .product-body {
+    box-sizing: border-box !important; width: 100% !important; max-width: 100% !important;
+  }
+  .ChatBox { min-height: 180px; }
+  #Chat { box-sizing: border-box; max-width: 100%; }
+  #Talk { box-sizing: border-box !important; width: calc(100% - 66px) !important; min-width: 0; }
+  #ChatBtn { box-sizing: border-box !important; width: 60px !important; }
+
+  /* 로비의 고정 2열 카드가 작게 보이거나 잘리지 않도록 1열 카드로 표시 */
+  .RoomListBox .rooms-item {
+    box-sizing: border-box !important; width: calc(100% - 6px) !important;
+    max-width: calc(100% - 6px); min-width: 0;
+    margin: 3px !important; padding: 5px !important; height: 75px;
+  }
+  .RoomListBox .rooms-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .RoomListBox .rooms-mode { width: auto; max-width: calc(100% - 65px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .UserListBox .users-item { width: 100% !important; min-width: 0; box-sizing: border-box; }
+  .UserListBox .users-name { max-width: calc(100% - 54px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .GameBox .b-left { max-width: calc(100vw - 42px); box-sizing: border-box; }
+
+  /* 모든 게임 내부 대화창: Chrome 주소창 및 키보드 높이를 고려 */
+  .dialog {
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100vh - 16px) !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .dialog .dialog-head .dialog-title { max-width: calc(100% - 28px); overflow-wrap: anywhere; }
+  .dialog .dialog-body { max-width: 100%; min-width: 0; box-sizing: border-box; }
+  .dialog-bar { box-sizing: border-box; max-width: 100%; }
+  .dialog-bar input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  .dialog-bar select { max-width: calc(100% - 100px); min-width: 0; box-sizing: border-box; }
+  #ProfileDiag .profile-head-item { max-width: calc(100% - 88px); min-width: 0; }
+  #ProfileDiag .profile-head-item .profile-title { max-width: 100%; overflow-wrap: anywhere; }
+
+  /* 가로형 설정/방만들기/빠른입장 세 창은 모바일에서 한 열로 전환 */
+  #SettingDiag, #RoomDiag, #QuickDiag {
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    height: min(475px, calc(100vh - 16px)) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+  #RoomDiag { height: min(450px, calc(100vh - 16px)) !important; }
+  #QuickDiag { height: min(315px, calc(100vh - 16px)) !important; }
+  #SettingDiag .dialog-body, #RoomDiag .dialog-body, #QuickDiag .dialog-body {
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+    height: calc(100% - 30px) !important;
+  }
+  #SettingDiag .setting-content, #RoomDiag .rq-content, #QuickDiag .rq-content {
+    flex: 1 1 auto; display: block !important; min-height: 0;
+    overflow-x: hidden; overflow-y: auto;
+    grid-template-columns: none !important;
+  }
+  #SettingDiag .setting-section, #RoomDiag .rq-section, #QuickDiag .rq-section {
+    box-sizing: border-box; min-width: 0; width: 100%; margin: 0 0 7px;
+  }
+  #SettingDiag .setting-actions, #RoomDiag .rq-footer, #QuickDiag .rq-footer {
+    flex: 0 0 auto; width: 100%; box-sizing: border-box;
+    position: relative; margin-top: 4px; padding-top: 7px;
+  }
+  #SettingDiag .setting-row, #SettingDiag .setting-range-row, #SettingDiag .setting-action-row,
+  #RoomDiag .rq-row, #QuickDiag .rq-row { min-width: 0; flex-wrap: wrap; }
+  #SettingDiag .setting-label-group, #RoomDiag .rq-label-group, #QuickDiag .rq-label-group { min-width: 0; }
+  #SettingDiag .setting-input-wrap, #RoomDiag .rq-input-wrap, #QuickDiag .rq-input-wrap { min-width: 0; }
+  #SettingDiag #personal-audio-row .setting-desc { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  #SettingDiag #personal-audio-row .setting-input-wrap { flex: 0 0 120px; min-width: 0; width: 120px; }
+  #SettingDiag #personal-audio-open { min-width: 0; width: 100% !important; white-space: nowrap; }
+  #RoomDiag .rq-option-grid, #QuickDiag .rq-option-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #RoomDiag .rq-option-grid .dialog-opt, #QuickDiag .rq-option-grid .dialog-opt { min-width: 0; }
+  #RoomDiag .rq-option-grid .dialog-opt label, #QuickDiag .rq-option-grid .dialog-opt label {
+    min-width: 0; overflow-wrap: anywhere; white-space: normal;
+  }
+}
+@media screen and (max-width: 360px) {
+  #SettingDiag #personal-audio-row { flex-wrap: wrap; }
+  #SettingDiag #personal-audio-row .setting-label-group,
+  #SettingDiag #personal-audio-row .setting-input-wrap { flex: 1 1 100%; width: 100%; }
+  #RoomDiag .rq-option-grid, #QuickDiag .rq-option-grid { grid-template-columns: minmax(0,1fr); }
+}
+/* 동적 브라우저 UI(주소창)가 보이는 Chrome에서 버튼이 가려지지 않도록 */
+@supports (height: 100dvh) {
+  @media screen and (max-width: 767px) {
+    #SettingDiag, #RoomDiag, #QuickDiag, .dialog { max-height: calc(100dvh - 16px) !important; }
+    #SettingDiag { height: min(475px, calc(100dvh - 16px)) !important; }
+    #RoomDiag { height: min(450px, calc(100dvh - 16px)) !important; }
+    #QuickDiag { height: min(315px, calc(100dvh - 16px)) !important; }
+  }
+}

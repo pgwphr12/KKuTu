@@ -46,7 +46,10 @@ exports.OPTIONS = {
 	'str': { name: "Strict" },
 	'k32': { name: "Sami" },
 	'no2': { name: "No2" },
-	'unk': { name: "Unknown" }
+	'unk': { name: "Unknown" },
+	'stk': { name: "StackKill" },
+	'njg': { name: "NoMidJoin" },
+	'ngs': { name: "NoGuest" }
 };
 exports.MOREMI_PART = [ 'back', 'eye', 'mouth', 'shoes', 'clothes', 'head', 'lhand', 'rhand', 'front' ];
 exports.CATEGORIES = [ "all", "spec", "skin", "badge", "head", "eye", "mouth", "clothes", "hs", "back" ];
@@ -200,6 +203,12 @@ exports.RULE = {
 		ewq: true
 	}
 };
+// Room admission options apply to every mode; stack-kill protection only to word chains.
+Object.keys(exports.RULE).forEach(function(key){
+    var rule = exports.RULE[key];
+    rule.opts.push('njg', 'ngs');
+    if(rule.rule === 'Classic') rule.opts.push('stk');
+});
 exports.getPreScore = function(text, chain, tr){
 	return 2 * (Math.pow(5 + 7 * (text || "").length, 0.74) + 0.88 * (chain || []).length) * ( 0.5 + 0.5 * tr );
 };
@@ -223,7 +232,7 @@ exports.KO_INJEONG = [
 	"MOB", "HYK", "CYP", "HRH", "STA", "OIJ",
 	"KGR", "ESB", "ELW", "OIM", "OVW", "NEX", /*"WOW",*/
 	"YRY", "KPO", "JLN", "JAN", "ZEL", "POK", "HAI",
-	"HSS", "KMV", "HDC", "HOS"
+	"HSS", "KMV", "HDC", "HOS", "UNH", "KMS", "LIT", "WEB", "VGM", "GSI", "NFL", "CUL", "MUS", "CHT", "JPN", "GAM", "BLA", "PGO", "ACNH", "PJS", "YGO", "EDCM", "DRMS"
 ];
 exports.EN_INJEONG = [
 	"LOL"
@@ -233,7 +242,8 @@ exports.KO_THEME = [
 	"140", "150", "160", "170", "190",
 	"220", "230", "240", "270", "310",
 	"320", "350", "360", "420", "430",
-	"450", "490", "530", "1001"
+	"450", "490", "530", "1001",
+	"10", "20", "50", "70", "100", "110", "120", "130", "180", "200", "210", "250", "260", "280", "290", "300", "330", "340", "370", "380", "390", "400", "410", "440", "460", "470", "480", "500", "510", "520", "2001", "2002", "2003", "2004", "2005", "2006", "2007", "2008", "2009", "2010", "2011", "2012", "2013", "2014", "2015", "2016", "2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026", "2027", "2028", "2029", "2030", "2031", "2032", "SCH", "JOB", "RINS", "FEST", "TRNS", "MUSE", "LIBR", "CFAC", "PARK", "BRDG", "RCPE", "COST", "JELY", "SKIN", "DECOR", "POST", "BALN", "BADG", "CARD", "ROBT", "TROP", "HATS", "DOLL", "STKR", "FIGR", "BDGM", "TOYS"
 ];
 exports.EN_THEME = [
 	"e05", "e08", "e12", "e13", "e15",

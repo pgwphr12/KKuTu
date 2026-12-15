@@ -51,17 +51,65 @@ var L;
     }
 	
 	$.prototype.hotkey = function($f, code){
-		var $this = $(this);
-		($f || $(window)).on("keydown", function(e){
-			if(!e.shiftKey){
-				if(e.keyCode == code){
-					// $("#JJoSearchTF").expl();
-					$this.trigger("click");
-					e.preventDefault();
+		var $button = $(this);
+		var inputId = ($f && typeof $f.attr === "function") ? $f.attr("id") : "";
+		if(code === 13 && (inputId === "Talk" || inputId === "game-input")){
+			// P1.1.1b mobile fix: do not submit a Korean IME draft before it commits.
+			$f.attr("enterkeyhint", "send");
+			var composing = false, enterDuringComposition = false;
+			var timer = null, lastSentTime = 0, lastSentText = "";
+			function submitAfterCommit(){
+				if(timer !== null) return;
+				timer = setTimeout(function(){
+					timer = null;
+					if(composing){ enterDuringComposition = true; return; }
+					var value = String($f.val() || "");
+					if(!value.trim()) return;
+					var now = Date.now();
+					if(now - lastSentTime < 240 && value === lastSentText) return;
+					lastSentTime = now;
+					lastSentText = value;
+					$button.trigger("click");
+				}, 16);
+			}
+			$f.on("compositionstart.p111bEnter", function(){ composing = true; });
+			$f.on("compositionend.p111bEnter", function(){
+				composing = false;
+				if(enterDuringComposition){
+					enterDuringComposition = false;
+					submitAfterCommit();
 				}
+			});
+			$f.on("keydown.p111bEnter keyup.p111bEnter", function(e){
+				var nativeEvent = e.originalEvent || e;
+				if(e.key !== "Enter" && e.keyCode !== 13 && e.which !== 13) return;
+				if(e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+				if(composing || e.isComposing || nativeEvent.isComposing){
+					enterDuringComposition = true;
+					return;
+				}
+				if(e.preventDefault) e.preventDefault();
+				submitAfterCommit();
+			});
+			$f.on("beforeinput.p111bEnter", function(e){
+				var nativeEvent = e.originalEvent || e;
+				if(nativeEvent.inputType !== "insertParagraph" && nativeEvent.inputType !== "insertLineBreak") return;
+				if(composing || nativeEvent.isComposing){
+					enterDuringComposition = true;
+					return;
+				}
+				if(e.preventDefault) e.preventDefault();
+				submitAfterCommit();
+			});
+			return $button;
+		}
+		($f || $(window)).on("keydown", function(e){
+			if(!e.shiftKey && e.keyCode == code){
+				$button.trigger("click");
+				e.preventDefault();
 			}
 		});
-		return $this;
+		return $button;
 	};
 	$.prototype.color = function(hex){
 		return $(this).css({ 'color': hex });
@@ -118,15 +166,15 @@ var L;
 			if($("#quick-search-btn").hasClass("searching")) return;
 			if(v = $(".autocomp-select").html()) $("#quick-search-tf").val(v);
 			$("#quick-search-btn").addClass("searching").html($("<i>").addClass("fa fa-spin fa-spinner"));
-			location.href = (window.KKUTU_SEARCH_BASE_URL || "https://example.com/") + encodeURIComponent($("#quick-search-tf").val());
+			location.href = "/dict/" + encodeURIComponent($("#quick-search-tf").val());
 		}).hotkey($("#quick-search-tf"), 13);
 	
 	// 계정
 		if($.cookie('lc') == "") $.cookie('lc', "ko_KR");
 		
 		if(global.profile.token){
-			$("#account-info").html(global.profile.title || global.profile.name).on('click', function(e){
-				if(confirm(L['ASK_LOGOUT'])) requestLogout(e);
+			$("#account-info").html(global.profile.title || global.profile.name).on('click', async function(e){
+				if((await window.parkeolruConfirm(L['ASK_LOGOUT']))) requestLogout(e);
 			});
 		}else{
 			if(window['FB']){

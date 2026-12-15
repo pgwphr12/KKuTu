@@ -24,6 +24,6 @@ exports.render=function(authority,session){
   ['ko-pick-list','en-pick-list'].forEach(function(id){var shared=element(authority,id);if(shared)html=replace(html,id,shared);});
   html=html.replace(/<script\b[^>]*src=["']https:\/\/www\.google\.com\/recaptcha[^"']*["'][^>]*>[\s\S]*?<\/script>/gi,'');
   html=html.replace('<link rel="stylesheet" href="/css/in_game_kkutu_shop.css">','<link rel="stylesheet" href="/css/in_game_kkutu.css"><link rel="stylesheet" href="/css/in_game_kkutu_shop.css">');
-  html=html.replace(/src=['"]\/js\/in_game_kkutu\.min\.js['"]/,'src="/js/unified-native-game.js?v=20261005-native-2"');
-  return html.replace('</head>','<script src="/js/unified-peer-page.js?v=20261005-native-2"></script><script src="/js/unified-native-bridge.js?v=20261005-native-2" defer></script><link rel="stylesheet" href="/css/unified-native.css?v=20261005-native-2"></head>');
+  html=html.replace(/src=['"]\/js\/in_game_kkutu\.min\.js['"]/,'src="/js/unified-native-game.js?v=20261021-horizontal-ws-1"');
+  return html.replace('</head>','<script src="/js/unified-peer-page.js?v=20261021-horizontal-ws-1"></script><script src="/js/unified-native-bridge.js?v=20261021-horizontal-ws-1" defer></script><link rel="stylesheet" href="/css/unified-native.css?v=20261021-horizontal-ws-1"></head>');
 };

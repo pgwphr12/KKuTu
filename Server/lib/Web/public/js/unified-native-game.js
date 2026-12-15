@@ -63,7 +63,8 @@ var _setTimeout = setTimeout;
  */
 var KKUTU_SOUND_PACKS = [
 	{ id: "default", name: "기본", path: "/media/kkutu/", files: null },
-	{ id: "kkutun", name: "병맛", path: "/media/kkutu/%EB%B3%91%EB%A7%9B/", files: null }
+	{ id: "kkutun", name: "병맛", path: "/media/kkutu/%EB%B3%91%EB%A7%9B/", files: null },
+	{ id: "custom", name: "커스텀", path: "/media/kkutu/", files: null }
 ];
 var KKUTU_SOUND_PREF_KEY = "kkutu_sound_preferences_v1";
 var $soundBanks = {};
@@ -106,6 +107,9 @@ function kkutuDiscoverSoundPacks(callback){
 				files: pack.files || []
 			});
 		});
+		// "커스텀"은 브라우저에 보관된 개인 음원을 위한 가상 사운드팩입니다.
+		list = list.filter(function(pack){ return pack.id !== "custom"; });
+		list.push({id:"custom",name:"커스텀",path:"/media/kkutu/",files:null});
 		KKUTU_SOUND_PACKS = list;
 	}).fail(function(){
 		console.warn("[Sound pack] /soundpacks 목록을 불러오지 못해 기본 목록을 사용합니다.");
@@ -141,6 +145,20 @@ function kkutuPopulateSoundPackSelect(){
 	$sel.val($data.soundPack || "default");
 	$("#volume-bgm").val(Math.round(($data.bgmVolume == null ? 1 : $data.bgmVolume) * 100));
 	$("#volume-effect").val(Math.round(($data.effectVolume == null ? 1 : $data.effectVolume) * 100));
+	kkutuUpdatePersonalAudioAvailability();
+}
+function kkutuIsCustomSoundPack(){
+	return $data.soundPack === "custom";
+}
+// 사운드팩 목록의 커스텀 선택 상태를 기준으로 관리 버튼을 실시간 활성화합니다.
+function kkutuUpdatePersonalAudioAvailability(){
+	var enabled = $("#sound-pack").val() === "custom";
+	$("#personal-audio-open").prop("disabled", !enabled)
+		.attr("aria-disabled", enabled ? "false" : "true");
+	$("#personal-audio-row").toggleClass("is-disabled", !enabled);
+	$("#personal-audio-hint").text(enabled ?
+		"MP3 파일 또는 폴더를 등록할 수 있습니다." :
+		"사운드팩을 커스텀으로 선택하면 활성화됩니다.");
 }
 function kkutuSoundVolume(loop){
 	var mute = loop ? $data.muteBGM : $data.muteEff;
@@ -245,11 +263,17 @@ function kkutuFetchBankSound(pack, def, callback){
 	};
 	req.send();
 }
-function kkutuLoadSoundBank(pack, definitions, callback){
+function kkutuLoadSoundBank(pack, definitions, callback, onItemLoaded){
 	var remain = definitions.length;
 	var bank = {};
 	$soundBanks[pack.id] = bank;
 
+	function itemLoaded(){
+		// Every sound must advance the visible count, even when an extra
+		// sound pack reuses the already-loaded default sound.
+		if(onItemLoaded) onItemLoaded();
+		if(--remain === 0 && callback) callback();
+	}
 	if(!remain){
 		if(callback) callback();
 		return;
@@ -258,20 +282,35 @@ function kkutuLoadSoundBank(pack, definitions, callback){
 		// /soundpacks가 알려 준 파일 목록에 없는 파일은 네트워크 요청 없이 Default를 재사용한다.
 		if(pack.id != "default" && pack.files && pack.files.indexOf(def.file) == -1){
 			bank[def.key] = ($soundBanks.default && $soundBanks.default[def.key]) || null;
-			if(--remain == 0 && callback) callback();
+			itemLoaded();
 			return;
 		}
 		kkutuFetchBankSound(pack, def, function(sound){
 			bank[def.key] = sound;
-			if(--remain == 0 && callback) callback();
+			itemLoaded();
 		});
 	});
 }
 function kkutuLoadAllSoundPacks(callback){
 	var definitions = kkutuSoundDefinitions();
 	var defaultPack = kkutuGetSoundPack("default");
-	var extras = KKUTU_SOUND_PACKS.filter(function(pack){ return pack.id != "default"; });
+	// 커스텀은 기본 음원 bank를 공유하고 업로드된 트랙만 재생 시 교체합니다.
+	var extras = KKUTU_SOUND_PACKS.filter(function(pack){ return pack.id != "default" && pack.id != "custom"; });
+	var soundsRemaining = definitions.length * (extras.length + 1);
 
+	function showRemaining(){
+		if(soundsRemaining > 0) loading((L && L['loadRemain'] || '불러오는 중... 앞으로 ') + soundsRemaining);
+	}
+	function itemLoaded(){
+		if(soundsRemaining <= 0) return;
+		$data._lsRemain = --soundsRemaining;
+		if(soundsRemaining > 0) showRemaining();
+		else loading((L && L['LOADING']) || '불러오는 중');
+	}
+	// The original counter was attached to the now-unused loadSounds() path.
+	// Show the same '앞으로 N' progress on the active sound-bank preload path.
+	$data._lsRemain = soundsRemaining;
+	showRemaining();
 	$soundBanks = {};
 	kkutuLoadSoundBank(defaultPack, definitions, function(){
 		if(!extras.length){
@@ -282,22 +321,24 @@ function kkutuLoadAllSoundPacks(callback){
 		extras.forEach(function(pack){
 			kkutuLoadSoundBank(pack, definitions, function(){
 				if(--remain == 0 && callback) callback();
-			});
+			}, itemLoaded);
 		});
-	});
+	}, itemLoaded);
 }
 function kkutuActivateSoundPack(id, restartBGM){
 	var pack = kkutuGetSoundPack(id);
 	var bgmKey = $data.bgm && $data.bgm.key;
 
 	$data.soundPack = pack.id;
-	$sound = $soundBanks[pack.id] || $soundBanks.default || $sound;
+	$sound = (pack.id === "custom" ? $soundBanks.default : $soundBanks[pack.id]) || $soundBanks.default || $sound;
 
 	if(restartBGM && bgmKey && $sound && $sound[bgmKey]){
 		playBGM(bgmKey);
 	}
 }
 function kkutuPreviewSoundPackFromUI(){
+	kkutuUpdatePersonalAudioAvailability();
+	if($("#sound-pack").val() !== "custom") kkutuPersonalAudioShow(false);
 	var next = kkutuGetSoundPack($("#sound-pack").val()).id;
 	if(next == $data.soundPack) return;
 	kkutuActivateSoundPack(next, true);
@@ -308,6 +349,7 @@ function kkutuApplyLiveVolumeFromUI(){
 	kkutuRefreshActiveSoundVolumes();
 }
 function kkutuApplySoundPreferencesFromUI(){
+	kkutuUpdatePersonalAudioAvailability();
 	kkutuApplyLiveVolumeFromUI();
 	kkutuActivateSoundPack(kkutuGetSoundPack($("#sound-pack").val()).id, false);
 	kkutuSaveSoundPreferences();
@@ -533,6 +575,283 @@ function kkutuResetPersonalLobbyBgm(){
 }
 
 
+/* Personal audio override for all 48 stock sound names (browser-only).
+ * File names MUST match kkutuSoundDefinitions(), including case (Al != AI, k != K0).
+ * Files are only written to this browser's IndexedDB, never uploaded to the web server.
+ */
+var KKUTU_PERSONAL_AUDIO_DB = "kkutu_personal_audio_v1";
+var KKUTU_PERSONAL_AUDIO_STORE = "tracks";
+var KKUTU_PERSONAL_AUDIO_MAX_FILE = 25 * 1024 * 1024;
+var $personalAudioSounds = {};
+var $personalAudioMeta = {};
+var $personalAudioBusy = false;
+function kkutuOpenPersonalAudioDB(ok, fail){
+	if(!window.indexedDB){ if(fail) fail(new Error("IndexedDB를 지원하지 않습니다.")); return; }
+	var req = indexedDB.open(KKUTU_PERSONAL_AUDIO_DB, 1);
+	req.onupgradeneeded = function(e){
+		var db = e.target.result;
+		if(!db.objectStoreNames.contains(KKUTU_PERSONAL_AUDIO_STORE))
+			db.createObjectStore(KKUTU_PERSONAL_AUDIO_STORE, { keyPath: "id" });
+	};
+	req.onsuccess = function(e){ ok(e.target.result); };
+	req.onerror = function(e){ if(fail) fail(e.target.error || e); };
+}
+function kkutuPersonalAudioDefinitions(){ return kkutuSoundDefinitions(); }
+function kkutuPersonalAudioFileMap(){
+	var map = {};
+	kkutuPersonalAudioDefinitions().forEach(function(def){ map[def.file] = def.key; });
+	return map;
+}
+function kkutuReleasePersonalAudioSound(key){
+	var sound = $personalAudioSounds[key];
+	if(sound && sound._kkutuObjectUrl){
+		try{ URL.revokeObjectURL(sound._kkutuObjectUrl); }catch(e){}
+	}
+	delete $personalAudioSounds[key];
+	delete $personalAudioMeta[key];
+}
+function kkutuSetPersonalAudioRow(row){
+	if(!row || !row.blob) return;
+	kkutuReleasePersonalAudioSound(row.id);
+	$personalAudioSounds[row.id] = kkutuMakeBlobAudioSound(row.blob);
+	$personalAudioMeta[row.id] = {name: row.name, sourceName: row.sourceName || row.name, size: row.size, updatedAt: row.updatedAt};
+}
+function kkutuRefreshPersonalAudioBGM(keys){
+	var playing = $data.bgm && $data.bgm.key;
+	if(kkutuIsCustomSoundPack() && playing && keys.indexOf(playing) !== -1) playBGM(playing);
+}
+function kkutuLoadPersonalAudio(callback){
+	kkutuOpenPersonalAudioDB(function(db){
+		var tx = db.transaction(KKUTU_PERSONAL_AUDIO_STORE, "readonly");
+		var req = tx.objectStore(KKUTU_PERSONAL_AUDIO_STORE).getAll();
+		req.onsuccess = function(){
+			(req.result || []).forEach(function(row){
+				// Ignore stale or unknown filenames, but never affect the default sound bank.
+				var defs = kkutuPersonalAudioFileMap();
+				if(defs[row.name] === row.id) kkutuSetPersonalAudioRow(row);
+			});
+		};
+		tx.oncomplete = function(){ db.close(); if(callback) callback(); };
+		tx.onerror = function(){ db.close(); if(callback) callback(); };
+	}, function(){ if(callback) callback(); });
+}
+function kkutuPersonalAudioFileSize(size){
+	return size >= 1048576 ? (size / 1048576).toFixed(1) + " MB" : Math.ceil(size / 1024) + " KB";
+}
+function kkutuPersonalAudioSetMessage(message, error){
+	$("#personal-audio-status").text(message).css("color", error ? "#c53a3a" : "#53606e");
+}
+function kkutuPersonalAudioRender(){
+	var defs = kkutuPersonalAudioDefinitions();
+	var $list = $("#personal-audio-list");
+	if(!$list.length) return;
+	$list.empty();
+	defs.forEach(function(def){
+		var meta = $personalAudioMeta[def.key];
+		var legacy = !meta && def.key === "lobby" && $personalLobbyMeta;
+		var $item = $("<div>").addClass("kkutu-personal-audio-track");
+		// div 요소를 사용하여 게임의 전역 span 숨김 규칙과 충돌하지 않게 합니다.
+		var $info = $("<div>").addClass("kkutu-personal-audio-track-info");
+		var $name = $("<div>").addClass("kkutu-personal-audio-track-name").text(def.file);
+		var sourceName = meta ? (meta.sourceName || meta.name || def.file) : "";
+		var $state = $("<div>").addClass("kkutu-personal-audio-track-state")
+			.text(meta ? "등록: " + sourceName + " · " + kkutuPersonalAudioFileSize(meta.size || 0) : (legacy ? "기존 로비 BGM 사용 중" : "기본 음원 사용 중"));
+		$state.attr("title", meta ? sourceName : $state.text());
+		$info.append($name, $state);
+		$item.append($info);
+		$item.append($("<button>").attr({type:"button", "data-audio-select":def.key})
+			.text("파일 선택").attr("title", def.file + " 음원 개별 등록 또는 교체"));
+		if(meta || legacy){
+			$item.append($("<button>").attr({type:"button", "data-audio-reset":def.key})
+				.text("복원").attr("title", "이 음원만 기본 사운드팩으로 복원"));
+		}
+		$list.append($item);
+	});
+	var count = Object.keys($personalAudioMeta).length;
+	$("#personal-audio-count").text("개인 음원 " + count + " / " + defs.length + "개");
+}
+function kkutuPersonalAudioImportOne(key, file){
+	if($personalAudioBusy || !file) return;
+	var defs = kkutuPersonalAudioDefinitions();
+	var def = defs.filter(function(item){ return item.key === key; })[0];
+	if(!def){ kkutuPersonalAudioSetMessage("등록할 음원 항목을 찾을 수 없습니다.", true); return; }
+	if(!/\.mp3$/i.test(file.name)){
+		kkutuPersonalAudioSetMessage("MP3 파일만 등록할 수 있습니다.", true); return;
+	}
+	if(file.size > KKUTU_PERSONAL_AUDIO_MAX_FILE){
+		kkutuPersonalAudioSetMessage("파일이 25MB를 초과합니다: " + file.name, true); return;
+	}
+	$personalAudioBusy = true;
+	kkutuPersonalAudioSetMessage(def.file + "에 음원을 저장하는 중…", false);
+	var row = {id:key, name:def.file, sourceName:file.name, size:file.size, updatedAt:Date.now(), blob:file};
+	kkutuOpenPersonalAudioDB(function(db){
+		var tx = db.transaction(KKUTU_PERSONAL_AUDIO_STORE, "readwrite");
+		tx.objectStore(KKUTU_PERSONAL_AUDIO_STORE).put(row);
+		tx.oncomplete = function(){
+			db.close();
+			kkutuSetPersonalAudioRow(row);
+			$personalAudioBusy = false;
+			kkutuRefreshPersonalAudioBGM([key]);
+			kkutuPersonalAudioRender();
+			kkutuPersonalAudioSetMessage(def.file + "에 '" + file.name + "' 등록 완료", false);
+		};
+		tx.onerror = tx.onabort = function(){
+			db.close(); $personalAudioBusy = false;
+			kkutuPersonalAudioSetMessage("저장 실패: 브라우저 저장 공간을 확인하세요.", true);
+		};
+	}, function(){
+		$personalAudioBusy = false;
+		kkutuPersonalAudioSetMessage("브라우저 저장소를 열지 못했습니다.", true);
+	});
+}
+function kkutuPersonalAudioImport(files, folder){
+	if($personalAudioBusy) return;
+	var map = kkutuPersonalAudioFileMap();
+	var matched = {}, unknown = [], duplicated = [], tooBig = [], names=[];
+	Array.prototype.forEach.call(files || [],function(file){
+		var key = map[file.name];
+		if(!key){ unknown.push(file.webkitRelativePath || file.name); return; }
+		if(matched[key]){ duplicated.push(file.webkitRelativePath || file.name); return; }
+		if(file.size > KKUTU_PERSONAL_AUDIO_MAX_FILE){ tooBig.push(file.name); return; }
+		matched[key] = file;
+		names.push(key);
+	});
+	if(!names.length){
+		kkutuPersonalAudioSetMessage("일치하는 MP3가 없습니다. 파일명과 대소문자를 확인하세요. " + (unknown.length ? "미인식 " + unknown.length + "개" : ""), true);
+		return;
+	}
+	$personalAudioBusy = true;
+	kkutuPersonalAudioSetMessage("개인 브라우저 저장소에 " + names.length + "개 저장 중…", false);
+	kkutuOpenPersonalAudioDB(function(db){
+		var tx = db.transaction(KKUTU_PERSONAL_AUDIO_STORE, "readwrite");
+		var store = tx.objectStore(KKUTU_PERSONAL_AUDIO_STORE);
+		names.forEach(function(key){
+			var file = matched[key];
+			store.put({ id:key, name:file.name, sourceName:file.name, size:file.size, updatedAt:Date.now(), blob:file });
+		});
+		tx.oncomplete = function(){
+			db.close();
+			names.forEach(function(key){
+				var file = matched[key];
+				kkutuSetPersonalAudioRow({id:key,name:file.name,sourceName:file.name,size:file.size,updatedAt:Date.now(),blob:file});
+			});
+			$personalAudioBusy = false;
+			kkutuRefreshPersonalAudioBGM(names);
+			kkutuPersonalAudioRender();
+			var missing = kkutuPersonalAudioDefinitions().length - Object.keys($personalAudioMeta).length;
+			kkutuPersonalAudioSetMessage(names.length + "개 저장 완료" + (folder ? " (폴더 일괄 등록)" : "") + ". 미등록 " + missing + "개" + (unknown.length ? " · 이름 불일치 " + unknown.length + "개" : "") + (duplicated.length ? " · 중복 " + duplicated.length + "개" : "") + (tooBig.length ? " · 용량 초과 " + tooBig.length + "개" : ""), false);
+		};
+		tx.onerror = function(){ db.close(); $personalAudioBusy=false; kkutuPersonalAudioSetMessage("저장 실패: 브라우저 저장 용량 또는 권한을 확인하세요.", true); };
+		tx.onabort = function(){ db.close(); $personalAudioBusy=false; kkutuPersonalAudioSetMessage("저장이 중단됐습니다. 브라우저 저장 용량을 확인하세요.", true); };
+	}, function(){ $personalAudioBusy=false; kkutuPersonalAudioSetMessage("브라우저 저장소를 열지 못했습니다.", true); });
+}
+function kkutuPersonalAudioReset(key){
+	if($personalAudioBusy) return;
+	var isLegacy = key === "lobby" && !$personalAudioMeta.lobby && $personalLobbyMeta;
+	if(isLegacy){
+		kkutuResetPersonalLobbyBgm();
+		kkutuPersonalAudioSetMessage("기존 로비 BGM을 기본으로 복원했습니다.", false);
+		setTimeout(kkutuPersonalAudioRender, 50);
+		return;
+	}
+	kkutuOpenPersonalAudioDB(function(db){
+		var tx = db.transaction(KKUTU_PERSONAL_AUDIO_STORE, "readwrite");
+		tx.objectStore(KKUTU_PERSONAL_AUDIO_STORE).delete(key);
+		tx.oncomplete = function(){
+			db.close(); kkutuReleasePersonalAudioSound(key); kkutuRefreshPersonalAudioBGM([key]);
+			kkutuPersonalAudioRender(); kkutuPersonalAudioSetMessage("기본 사운드팩으로 복원했습니다.", false);
+		};
+		tx.onerror = function(){ db.close(); kkutuPersonalAudioSetMessage("복원에 실패했습니다.", true); };
+	}, function(){ kkutuPersonalAudioSetMessage("브라우저 저장소를 열지 못했습니다.", true); });
+}
+async function kkutuPersonalAudioResetAll(){
+	if($personalAudioBusy) return;
+	if(!(await window.parkeolruConfirm("등록한 개인 음원 전체를 삭제하고 기본 사운드팩으로 복원할까요?"))) return;
+	kkutuOpenPersonalAudioDB(function(db){
+		var tx = db.transaction(KKUTU_PERSONAL_AUDIO_STORE, "readwrite");
+		tx.objectStore(KKUTU_PERSONAL_AUDIO_STORE).clear();
+		tx.oncomplete = function(){
+			db.close();
+			var keys = Object.keys($personalAudioSounds);
+			keys.forEach(kkutuReleasePersonalAudioSound);
+			kkutuRefreshPersonalAudioBGM(keys);
+			kkutuPersonalAudioRender();
+			kkutuPersonalAudioSetMessage("개인 음원을 모두 복원했습니다." + ($personalLobbyMeta ? " (기존 개인 로비 BGM은 유지)" : ""), false);
+		};
+		tx.onerror = function(){ db.close(); kkutuPersonalAudioSetMessage("복원에 실패했습니다.", true); };
+	}, function(){ kkutuPersonalAudioSetMessage("브라우저 저장소를 열지 못했습니다.", true); });
+}
+function kkutuPersonalAudioShow(open){
+	// 커스텀이 아닌 사운드팩에서는 관리자 UI를 열지 않습니다.
+	if(open && !kkutuIsCustomSoundPack()) return;
+	if(open){
+		kkutuPersonalAudioRender();
+		kkutuPersonalAudioSetMessage("각 항목의 '파일 선택'으로 원하는 MP3를 등록하세요. 폴더 등록은 정해진 파일명을 자동 매칭합니다. 파일은 서버로 전송되지 않습니다.", false);
+	}
+	$("#personal-audio-overlay").toggle(!!open);
+}
+function kkutuPersonalAudioInitUI(){
+	if(!$("#personal-audio-open").length || $("#personal-audio-overlay").length) return;
+	var css = ''+
+		'#personal-audio-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:999999;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;}'+
+		'#personal-audio-panel{box-sizing:border-box;width:min(96vw,690px);max-height:88vh;display:flex;flex-direction:column;background:#f7f8fc;color:#20232a;border:1px solid #d5d8e1;border-radius:12px;box-shadow:0 16px 48px rgba(0,0,0,.4);font-family:inherit;}'+
+		'#personal-audio-panel .kkutu-personal-audio-header{display:flex!important;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #d5d8e1;font-size:16px;font-weight:700;}'+
+		'#personal-audio-panel .kkutu-personal-audio-header span{display:inline!important;visibility:visible!important;}'+
+		'#personal-audio-panel .kkutu-personal-audio-actions{display:flex;flex-wrap:wrap;gap:7px;padding:10px 16px;}'+
+		'#personal-audio-panel button{cursor:pointer;min-height:30px;padding:5px 10px;border:1px solid #b3bed3;border-radius:6px;background:#fff;color:#252f41;}'+
+		'#personal-audio-panel button:hover{background:#e8edf7;}'+
+		'#personal-audio-panel #personal-audio-status{padding:0 16px 8px;line-height:1.4;font-size:12px;white-space:pre-line;}'+
+		'#personal-audio-panel #personal-audio-count{font-size:12px;color:#5a6070;margin:0 16px 5px;}'+
+		'#personal-audio-list{overflow-y:auto;margin:5px 16px 16px;min-height:90px;max-height:65vh;border:1px solid #dfe4eb;border-radius:7px;background:#fff;}'+
+		'#personal-audio-list .kkutu-personal-audio-track{display:flex!important;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #eee;font-size:12px;box-sizing:border-box;width:100%;}'+
+		'#personal-audio-list .kkutu-personal-audio-track:last-child{border-bottom:0;}'+
+		'#personal-audio-list .kkutu-personal-audio-track-info{display:flex!important;flex:1 1 auto;flex-direction:column;min-width:0;gap:3px;}'+
+		'#personal-audio-list .kkutu-personal-audio-track-name{display:block!important;visibility:visible!important;opacity:1!important;float:none!important;font-weight:700;white-space:normal;overflow-wrap:anywhere;line-height:1.35;}'+
+		'#personal-audio-list .kkutu-personal-audio-track-state{display:block!important;visibility:visible!important;opacity:1!important;float:none!important;color:#596579;font-size:11px;overflow-wrap:anywhere;line-height:1.35;}'+
+		'#personal-audio-list button{flex:0 0 auto;min-height:27px;padding:3px 8px;white-space:nowrap;}'+
+		'@media(max-width:480px){#personal-audio-list .kkutu-personal-audio-track{flex-wrap:wrap;}#personal-audio-list .kkutu-personal-audio-track-info{flex-basis:100%;}}';
+	$("<style>").attr("id","personal-audio-style").text(css).appendTo("head");
+	var $overlay = $("<div>").attr("id","personal-audio-overlay");
+	var $panel = $("<div>").attr({id:"personal-audio-panel",role:"dialog","aria-modal":"true","aria-label":"개인 음원 업로드"});
+	var $head = $("<div>").addClass("kkutu-personal-audio-header").append($("<span>").text("BGM · 효과음 업로드"),$("<button>").attr({id:"personal-audio-close",type:"button","aria-label":"닫기"}).text("×"));
+	var $actions = $("<div>").addClass("kkutu-personal-audio-actions");
+	$actions.append(
+		$("<button>").attr({id:"personal-audio-select-folder",type:"button"}).text("폴더 일괄 등록"),
+		$("<button>").attr({id:"personal-audio-reset-all",type:"button"}).text("전체 기본 복원")
+	);
+	var $file = $("<input>").attr({id:"personal-audio-file-one",type:"file",accept:".mp3,audio/mpeg"}).css("display","none");
+	var $folder = $("<input>").attr({id:"personal-audio-folder",type:"file",multiple:"multiple",webkitdirectory:"",directory:""}).css("display","none");
+	$panel.append($head,$actions,$file,$folder,$("<div>").attr("id","personal-audio-status"),$("<div>").attr("id","personal-audio-count"),$("<div>").attr("id","personal-audio-list"));
+	$("body").append($overlay.append($panel));
+	$overlay.css("display","none");
+	$("#personal-audio-open").on("click",function(){
+		if(!kkutuIsCustomSoundPack()) return;
+		kkutuPersonalAudioShow(true);
+		$("#personal-audio-overlay").css("display","flex");
+	});
+	$("#personal-audio-close").on("click",function(){ kkutuPersonalAudioShow(false); });
+	$overlay.on("click",function(e){ if(e.target === $overlay[0]) kkutuPersonalAudioShow(false); });
+	var selectedAudioKey = null;
+	$("#personal-audio-list").on("click","[data-audio-select]",function(){
+		if($personalAudioBusy) return;
+		selectedAudioKey = $(this).attr("data-audio-select");
+		$file.val("");
+		$file.trigger("click");
+	});
+	$("#personal-audio-select-folder").on("click",function(){ $folder.trigger("click"); });
+	$file.on("change",function(){
+		var key = selectedAudioKey;
+		selectedAudioKey = null;
+		if(key && this.files && this.files[0]) kkutuPersonalAudioImportOne(key,this.files[0]);
+		this.value="";
+	});
+	$folder.on("change",function(){ kkutuPersonalAudioImport(this.files,true); this.value=""; });
+	$("#personal-audio-reset-all").on("click",kkutuPersonalAudioResetAll);
+	$("#personal-audio-list").on("click","[data-audio-reset]",function(){ kkutuPersonalAudioReset($(this).attr("data-audio-reset")); });
+	$(document).on("keydown",function(e){ if(e.key === "Escape" && $overlay.is(":visible")) kkutuPersonalAudioShow(false); });
+}
+
+
 /**
  * Rule the words! KKuTu Online
  * Copyright (C) 2017 JJoriping(op@jjo.kr)
@@ -707,7 +1026,9 @@ $(document).ready(function(){
 			kkutuActivateSoundPack($data.soundPack, false);
 			// 개인 로비 BGM도 접속 전에 IndexedDB에서 불러와 준비한다.
 			kkutuLoadPersonalLobbyBgm(function(){
-				processShop(connect);
+				kkutuLoadPersonalAudio(function(){
+					processShop(connect);
+				});
 			});
 		});
 	});
@@ -718,13 +1039,10 @@ $(document).ready(function(){
 	OPTIONS = JSON.parse($("#OPTIONS").html());
 	MODE = Object.keys(RULE);
 	mobile = $("#mobile").html() == "true";
-	if(mobile) TICK = 200;
-	$data._timePercent = false ? function(){
-		return $data._turnTime / $data.turnTime * 100 + "%";
-	} : function(){
-		var pos = $data._turnSound.audio ? $data._turnSound.audio.currentTime : (audioContext.currentTime - $data._turnSound.startedAt);
-		
-		return (100 - pos/$data.turnTime*100000) + "%";
+	// Mobile also uses display-synchronized rendering; no 200ms throttling.
+	$data._timePercent = function(){
+		var percent = $data.turnTime > 0 ? $data._turnTime / $data.turnTime * 100 : 0;
+		return Math.max(0, Math.min(100, percent)) + "%";
 	};
 	$data.setRoom = function(id, data){
 		var isLobby = getOnly() == "for-lobby";
@@ -806,6 +1124,11 @@ $(document).ready(function(){
 			: $stage.talk.val();
 		if(!value) return;
 		var o = { value: value.trim() };
+		// 게스트는 일반 채팅·귓속말 제한. 로컬 /명령어와 게임 답안은 허용.
+		if($data.guest && o.value[0] !== '/' && !(($stage.game.here.is(':visible') || $data._relay) && (($data.room && $data.room.gaming) || $data.practicing))){
+			if(typeof notice === 'function') notice('게스트는 일반 채팅을 사용할 수 없습니다. (/명령어는 가능)');
+			return;
+		}
 		if(o.value[0] == "/"){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
@@ -954,8 +1277,8 @@ $(document).ready(function(){
 		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
 	});
-	$stage.dialog.commFriendAdd.on('click', function(e){
-		var id = prompt(L['friendAddNotice']);
+	$stage.dialog.commFriendAdd.on('click', async function(e){
+		var id = (await window.parkeolruPrompt(L['friendAddNotice']));
 		
 		if(!id) return;
 		if(!$data.users[id]) return fail(450);
@@ -1161,9 +1484,9 @@ $(document).ready(function(){
 	$stage.menu.start.on('click', function(e){
 		send('start');
 	});
-	$stage.menu.exit.on('click', function(e){
+	$stage.menu.exit.on('click', async function(e){
 		if($data.room.gaming){
-			if(!confirm(L['sureExit'])) return;
+			if(!(await window.parkeolruConfirm(L['sureExit']))) return;
 			clearGame();
 		}
 		send('leave');
@@ -1216,6 +1539,8 @@ $(document).ready(function(){
 	$("#sound-pack").on('change', function(){
 		kkutuPreviewSoundPackFromUI();
 	});
+	// 일반/통합 게임 화면 모두 커스텀 사운드팩 개인 음원 관리를 지원합니다.
+	kkutuPersonalAudioInitUI();
 	// 개인 로비 BGM: 파일은 서버로 전송하지 않고 이 브라우저의 IndexedDB에만 저장한다.
 	$("#personal-lobby-bgm-select").on('click', function(){
 		$("#personal-lobby-bgm-file").trigger('click');
@@ -1224,9 +1549,9 @@ $(document).ready(function(){
 		var file = e.target.files && e.target.files[0];
 		if(file) kkutuUsePersonalLobbyBgmFile(file);
 	});
-	$("#personal-lobby-bgm-reset").on('click', function(){
+	$("#personal-lobby-bgm-reset").on('click', async function(){
 		if(!$personalLobbyMeta) return;
-		if(confirm("개인 로비 BGM을 삭제하고 사운드팩의 기본 로비 BGM으로 돌아갈까요?")){
+		if((await window.parkeolruConfirm("개인 로비 BGM을 삭제하고 사운드팩의 기본 로비 BGM으로 돌아갈까요?"))){
 			kkutuResetPersonalLobbyBgm();
 		}
 	});
@@ -1244,6 +1569,17 @@ $(document).ready(function(){
 			ou: $("#only-unlock").is(":checked")
 		});
 		$.cookie('kks', JSON.stringify($data.opts));
+		// 통합 게임 화면에서도 모레미 설정을 서버에 저장해야 합니다.
+		var own = $data.users && $data.users[$data.id];
+		if(!$data.guest && own && own.profile){
+			var requested = $('#use-user-profile').is(':checked');
+			if(requested !== (own.profile.useMoremi === false)){
+				var desiredMoremi = !requested;
+				$data._moremiPending = { before: own.profile.useMoremi !== false, desired: desiredMoremi };
+				applyOwnMoremiChoice(desiredMoremi);
+				send('setMoremi', { enabled: desiredMoremi }, true);
+			}
+		}
 		$stage.dialog.setting.hide();
 	});
 	$stage.dialog.profileLevel.on('click', function(e){
@@ -1371,8 +1707,8 @@ $(document).ready(function(){
 		$stage.dialog.roomInfo.hide();
 		tryJoin($data._roominfo);
 	});
-	$stage.dialog.profileHandover.on('click', function(e){
-		if(!confirm(L['sureHandover'])) return;
+	$stage.dialog.profileHandover.on('click', async function(e){
+		if(!(await window.parkeolruConfirm(L['sureHandover']))) return;
 		send('handover', { target: $data._profiled });
 	});
 	$stage.dialog.profileKick.on('click', function(e){
@@ -1400,7 +1736,7 @@ $(document).ready(function(){
 			drawMyDress();
 		});
 	});
-	$stage.dialog.dressOK.on('click', function(e){
+	$stage.dialog.dressOK.on('click', async function(e){
 		var $button = $(e.currentTarget);
 		var data = {};
 		var my = $data.users[$data.id];
@@ -1459,7 +1795,7 @@ $(document).ready(function(){
 		}
 
 		if(data.nickname !== undefined){
-			if(confirm(L.sureChangeNick)) submitProfile();
+			if((await window.parkeolruConfirm(L.sureChangeNick))) submitProfile();
 			else $button.attr('disabled', false);
 		}else submitProfile();
 	});
@@ -1476,9 +1812,9 @@ $(document).ready(function(){
 		if($data._gaming) return fail(438);
 		if(showDialog($stage.dialog.charFactory)) drawCharFactory();
 	});
-	$stage.dialog.cfCompose.on('click', function(e){
+	$stage.dialog.cfCompose.on('click', async function(e){
 		if(!$stage.dialog.cfCompose.hasClass("cf-composable")) return fail(436);
-		if(!confirm(L['cfSureCompose'])) return;
+		if(!(await window.parkeolruConfirm(L['cfSureCompose']))) return;
 		
 		$.post("/cf", { tray: $data._tray.join('|') }, function(res){
 			var i;
@@ -1727,11 +2063,11 @@ $lib.Classic.turnStart = function(data){
 	$stage.game.items.html($data.mission = data.mission);
 	
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
 	$data._chars = [ data.char, data.subChar ];
 	$data._speed = data.speed;
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
@@ -1740,17 +2076,18 @@ $lib.Classic.turnStart = function(data){
 		data: data
 	});
 };
-$lib.Classic.turnGoing = function(){
-	if(!$data.room) clearInterval($data._tTime);
-	$data._turnTime -= TICK;
-	$data._roundTime -= TICK;
+$lib.Classic.turnGoing = function(elapsed){
+	if(!$data.room){ stopSmoothTurnTimer(); return; }
+	elapsed = (typeof elapsed === 'number' && isFinite(elapsed)) ? Math.max(0, elapsed) : TICK;
+	$data._turnTime = Math.max(0, $data._turnTime - elapsed);
+	$data._roundTime = Math.max(0, $data._roundTime - elapsed);
 	
-	$stage.game.turnBar
-		.width($data._timePercent())
-		.html(($data._turnTime*0.001).toFixed(1) + L['SECOND']);
-	$stage.game.roundBar
-		.width($data._roundTime/$data.room.time*0.1 + "%")
-		.html(($data._roundTime*0.001).toFixed(1) + L['SECOND']);
+	$stage.game.turnBar.width($data._timePercent());
+	$stage.game.roundBar.width($data._roundTime/$data.room.time*0.1 + "%");
+	var turnText = ($data._turnTime*0.001).toFixed(1) + L['SECOND'];
+	var roundText = ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
+	if($data._peTurnText !== turnText){ $stage.game.turnBar.text(turnText); $data._peTurnText = turnText; }
+	if($data._peRoundText !== roundText){ $stage.game.roundBar.text(roundText); $data._peRoundText = roundText; }
 	
 	if(!$stage.game.roundBar.hasClass("round-extreme")) if($data._roundTime <= 5000) $stage.game.roundBar.addClass("round-extreme");
 };
@@ -1763,7 +2100,7 @@ $lib.Classic.turnEnd = function(id, data){
 	
 	if($data._turnSound) $data._turnSound.stop();
 	addScore(id, data.score);
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	if(data.ok){
 		checkFailCombo();
 		clearTimeout($data._fail);
@@ -1806,6 +2143,7 @@ $lib.Classic.turnEnd = function(id, data){
 $lib.Free = {};
 $lib.Free.roundReady = function(data){
 	clearBoard();
+	$data._freeWordInfoPending = Object.create(null);
 	$data._roundTime = $data.room.time * 1000;
 	$stage.game.display.empty().text('<undefined>');
 	$stage.game.chain.show().html($data.chain = 0);
@@ -1835,11 +2173,11 @@ $lib.Free.turnStart = function(data){
 	}
 	$stage.game.items.html($data.mission = data.mission);
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
 	$data._chars = [];
 	$data._speed = data.speed;
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
@@ -1847,13 +2185,41 @@ $lib.Free.turnStart = function(data){
 	recordEvent('turnStart', { data: data });
 };
 $lib.Free.turnGoing = $lib.Classic.turnGoing;
+// DB에서 뜻이 도착하면 해당 정답의 기록창만 보강한다.
+$lib.Free.wordInfo = function(data){
+    if(!data || data.freeWordSerial == null || (!data.mean && !data.theme)) return;
+    var serial = String(data.freeWordSerial);
+    var $entry = $stage.game.history.children('.history-item').filter(function(){
+        return $(this).attr('data-free-word-serial') === serial;
+    }).first();
+    if(!$entry.length){
+        if(!$data._freeWordInfoPending) $data._freeWordInfoPending = Object.create(null);
+        // 최근 기록창(6개) 생성 전에 응답이 도착할 수도 있다.
+        if(Object.keys($data._freeWordInfoPending).length > 24) $data._freeWordInfoPending = Object.create(null);
+        $data._freeWordInfoPending[serial] = data;
+        return;
+    }
+    var wcs = data.wc ? String(data.wc).split(',') : [];
+    var val = processWord(data.value, data.mean, data.theme || '', wcs);
+    var $mean = $entry.children('.history-mean');
+    $mean.empty().append(val);
+    $entry.children('.expl').html('<h5 style="color: #BBBBBB;">' + val.html() + '</h5>');
+    // Update the open hover panel after delayed Free-mode dictionary replies.
+    $entry[0].dispatchEvent(new Event('p112-history-info-updated', { bubbles: true }));
+    var existing = Object.create(null);
+    wcs.forEach(function(wc){
+        if(existing[wc] || !L['class_' + wc]) return;
+        existing[wc] = true;
+        $mean.before($('<label>').addClass('history-class').text(L['class_' + wc]));
+    });
+};
 $lib.Free.turnEnd = function(id, data){
 	var base = data.score - (data.bonus || 0);
 	var $sc = $('<div>').addClass('deltaScore').html((data.score > 0) ? ('+' + base) : data.score);
 	var $uc = $('.game-user-current');
 	if($data._turnSound) $data._turnSound.stop();
 	addScore(id, data.score);
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	if(data.ok){
 		checkFailCombo();
 		clearTimeout($data._fail);
@@ -1863,7 +2229,8 @@ $lib.Free.turnEnd = function(id, data){
 			data.value,
 			data.mean || "",
 			data.theme || "",
-			data.wc || "unknown"
+			data.wc || "unknown",
+			data.freeWordSerial
 		);
 	}else{
 		checkFailCombo(id);
@@ -1916,29 +2283,29 @@ $lib.Jaqwi.roundReady = function(data){
 		.css('text-align', "center");
 	drawRound(data.round);
 	playSound('round_start');
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 };
 $lib.Jaqwi.turnStart = function(data){
 	$(".game-user-current").removeClass("game-user-current");
 	$(".game-user-bomb").removeClass("game-user-bomb");
 	if($data.room.game.seq.indexOf($data.id) >= 0) $stage.game.here.show();
 	$stage.game.display.html($data._char = data.char);
-	clearInterval($data._tTime);
-	$data._tTime = addInterval(turnGoing, TICK);
+	stopSmoothTurnTimer();
+	startSmoothTurnTimer();
 	playBGM('jaqwi');
 };
-$lib.Jaqwi.turnGoing = function(){
+$lib.Jaqwi.turnGoing = function(elapsed){
 	var $rtb = $stage.game.roundBar;
 	var bRate;
 	var tt;
 	
-	if(!$data.room) clearInterval($data._tTime);
-	$data._roundTime -= TICK;
+	if(!$data.room){ stopSmoothTurnTimer(); return; }
+	elapsed = (typeof elapsed === 'number' && isFinite(elapsed)) ? Math.max(0, elapsed) : TICK;
+	$data._roundTime = Math.max(0, $data._roundTime - elapsed);
 	
 	tt = $data._spectate ? L['stat_spectate'] : ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
-	$rtb
-		.width($data._roundTime/$data.room.time*0.1 + "%")
-		.html(tt);
+	$rtb.width($data._roundTime/$data.room.time*0.1 + "%");
+	if($data._peRoundText !== tt){ $rtb.text(tt); $data._peRoundText = tt; }
 		
 	if(!$rtb.hasClass("round-extreme")) if($data._roundTime <= $data._fastTime){
 		bRate = $data.bgm.currentTime / $data.bgm.duration;
@@ -2004,7 +2371,7 @@ $lib.Crossword.roundReady = function(data, spec){
 	$stage.game.cwcmd.show().css('opacity', 0);
 	drawRound($data.selectedRound);
 	if(!spec) playSound('round_start');
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 };
 $lib.Crossword.turnEnd = function(id, data){
 	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
@@ -2109,8 +2476,8 @@ $lib.Crossword.turnStart = function(data, spec){
 	}
 	$(".rounds label").on('click', $lib.Crossword.onRound);
 	$lib.Crossword.drawDisplay();
-	clearInterval($data._tTime);
-	$data._tTime = addInterval(turnGoing, TICK);
+	stopSmoothTurnTimer();
+	startSmoothTurnTimer();
 	playBGM('jaqwi');
 };
 $lib.Crossword.turnGoing = $lib.Jaqwi.turnGoing;
@@ -2192,9 +2559,9 @@ $lib.Typing.turnStart = function(data){
 		$lib.Typing.spaceOn();
 	}
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data._roundTime = data.roundTime;
 	playBGM('jaqwi');
 	recordEvent('turnStart', {
@@ -2225,7 +2592,7 @@ $lib.Typing.turnEnd = function(id, data){
 		drawObtainedScore($uc, $sc);
 		updateScore(id, getScore(id));
 	}else{
-		clearInterval($data._tTime);
+		stopSmoothTurnTimer();
 		$lib.Typing.spaceOff();
 		$stage.game.here.hide();
 		stopBGM();
@@ -2300,11 +2667,11 @@ $lib.Hunmin.turnStart = function(data){
 	$stage.game.items.html($data.mission = data.mission);
 	
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
 	$data._chars = [ data.char, data.subChar ];
 	$data._speed = data.speed;
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
@@ -2323,7 +2690,7 @@ $lib.Hunmin.turnEnd = function(id, data){
 	
 	$data._turnSound.stop();
 	addScore(id, data.score);
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	if(data.ok){
 		clearTimeout($data._fail);
 		$stage.game.here.hide();
@@ -2409,11 +2776,11 @@ $lib.Daneo.turnStart = function(data){
 	$stage.game.items.html($data.mission = data.mission);
 	
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
 	$data._chars = [ data.char, data.subChar ];
 	$data._speed = data.speed;
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
@@ -2432,7 +2799,7 @@ $lib.Daneo.turnEnd = function(id, data){
 	
 	$data._turnSound.stop();
 	addScore(id, data.score);
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	if(data.ok){
 		clearTimeout($data._fail);
 		$stage.game.here.hide();
@@ -2501,7 +2868,7 @@ $lib.Sock.roundReady = function(data, spec){
 	$lib.Sock.drawDisplay();
 	drawRound(data.round);
 	if(!spec) playSound('round_start');
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 };
 $lib.Sock.turnEnd = function(id, data){
 	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
@@ -2568,8 +2935,8 @@ $lib.Sock.drawDisplay = function(){
 $lib.Sock.turnStart = function(data, spec){
 	var i, j;
 	
-	clearInterval($data._tTime);
-	$data._tTime = addInterval(turnGoing, TICK);
+	stopSmoothTurnTimer();
+	startSmoothTurnTimer();
 	playBGM('jaqwi');
 };
 $lib.Sock.turnGoing = $lib.Jaqwi.turnGoing;
@@ -2672,6 +3039,90 @@ function checkInput(){
 	}
 	$data._kd = v;*/
 }
+// P1.1.2: refresh-rate adaptive gameplay display (not a game-logic timer).
+// requestAnimationFrame follows the display refresh rate; elapsed milliseconds keep time honest.
+var _peSmoothTurnTimer = null;
+function stopSmoothTurnTimer(){
+    var timer = _peSmoothTurnTimer;
+    if(timer){
+        timer.active = false;
+        if(timer.frame != null && window.cancelAnimationFrame) window.cancelAnimationFrame(timer.frame);
+        if(timer.fallback != null) clearInterval(timer.fallback);
+        _peSmoothTurnTimer = null;
+    }
+    // Keep compatibility with any earlier interval-based timer.
+    if($data && $data._tTime != null && typeof $data._tTime === 'number') clearInterval($data._tTime);
+    if($data) $data._tTime = null;
+}
+function startSmoothTurnTimer(){
+    stopSmoothTurnTimer();
+    var useFrame = typeof window.requestAnimationFrame === 'function';
+    var now = function(){ return useFrame && window.performance && window.performance.now ? window.performance.now() : Date.now(); };
+    var timer = { active: true, last: now(), pending: 0, frame: null, fallback: null };
+    _peSmoothTurnTimer = timer;
+    $data._tTime = timer;
+    $data._peTurnText = null;
+    $data._peRoundText = null;
+    function frame(timestamp){
+        if(!timer.active || _peSmoothTurnTimer !== timer) return;
+        var current = useFrame && typeof timestamp === 'number' ? timestamp : now();
+        var elapsed = Math.max(0, current - timer.last);
+        timer.last = current;
+        // The clock stays accurate even when a fast display (120/144/240 Hz)
+        // would otherwise cause expensive layout writes every animation frame.
+        timer.pending += Math.min(elapsed, 1000);
+        var modeName = $data && $data.room && MODE && MODE[$data.room.mode];
+        var rule = modeName && RULE && RULE[modeName] && RULE[modeName].rule;
+        var uiPeriod = (rule === 'Classic' || rule === 'Hunmin' || rule === 'Daneo') ? 16 : 50;
+        if(timer.pending >= uiPeriod){
+            var delta = timer.pending;
+            timer.pending = 0;
+            turnGoing(delta);
+        }
+        // Smooth only the visual bar widths on each display frame.  The
+        // game-mode turnGoing() callback remains throttled, so quiz/crossword
+        // BGM and heavy DOM work never run 240 times per second.
+        paintSmoothClockBars();
+        if(timer.active && useFrame) timer.frame = window.requestAnimationFrame(frame);
+    }
+    function paintSmoothClockBars(){
+        if(!$data || !$data.room || !$stage || !$stage.game) return;
+        var limit = Number($data.room.time) * 1000;
+        if(!(limit > 0)) return;
+        var roomTime = Number($data._roundTime);
+        if(!isFinite(roomTime)) return;
+        var remaining = Math.max(0, roomTime - timer.pending);
+        // Keep bar rendering independent from the timer text, which changes
+        // only every tenth of a second.  No reads of offsetWidth/height.
+        var roundPct = Math.max(0, Math.min(100, remaining / limit * 100)).toFixed(3) + '%';
+        var roundElement = $stage.game.roundBar && $stage.game.roundBar[0];
+        if(roundElement && roundPct !== timer.lastRoundPct){
+            roundElement.style.width = roundPct;
+            timer.lastRoundPct = roundPct;
+        }
+        if(ruleForClock() === 'Classic' || ruleForClock() === 'Hunmin' || ruleForClock() === 'Daneo'){
+            var turnTime = Number($data._turnTime);
+            var turnLimit = Number($data.turnTime);
+            if(isFinite(turnTime) && turnLimit > 0){
+                var turnPct = Math.max(0, Math.min(100, (turnTime - timer.pending) / turnLimit * 100)).toFixed(3) + '%';
+                var turnElement = $stage.game.turnBar && $stage.game.turnBar[0];
+                if(turnElement && turnPct !== timer.lastTurnPct){
+                    turnElement.style.width = turnPct;
+                    timer.lastTurnPct = turnPct;
+                }
+            }
+        }
+    }
+    function ruleForClock(){
+        var room = $data && $data.room;
+        var modeName = room && MODE && MODE[room.mode];
+        return modeName && RULE && RULE[modeName] && RULE[modeName].rule;
+    }
+    if(useFrame) timer.frame = window.requestAnimationFrame(frame);
+    else timer.fallback = _setInterval(function(){ frame(); }, 16);
+    return timer;
+}
+
 function addInterval(cb, v, a1, a2, a3, a4, a5){
 	var R = _setInterval(cb, v, a1, a2, a3, a4, a5);
 	
@@ -2735,19 +3186,24 @@ function connectToRoom(chan, rid){
 	rws.onclose = function(e){
 		console.log("room-disc", chan, rid);
 		rws = undefined;
+		// Failed federation room WebSockets must never leave a permanent spinner.
+		if(!$data.room && $stage.loading && $stage.loading.is(':visible')){
+			loading();
+			if(typeof notice === 'function') notice('연동 서버의 방 연결이 중단됐습니다. 잠시 후 다시 시도해 주세요.');
+		}
 	};
 	rws.onerror = function(e){
 		console.warn(L['error'], e);
 	};
 }
-function checkAge(){
-	if(!confirm(L['checkAgeAsk'])) return send('caj', { answer: "no" }, true);
+async function checkAge(){
+	if(!(await window.parkeolruConfirm(L['checkAgeAsk']))) return send('caj', { answer: "no" }, true);
 	
 	while(true){
 		var input = [], lv = 1;
 		
 		while(lv <= 3){
-			var str = prompt(L['checkAgeInput' + lv]);
+			var str = (await window.parkeolruPrompt(L['checkAgeInput' + lv]));
 			
 			if(!str || isNaN(str = Number(str))){
 				if(--lv < 1) break; else continue;
@@ -2767,16 +3223,28 @@ function checkAge(){
 			input[lv++ - 1] = str;
 		}
 		if(lv == 4){
-			if(confirm(L['checkAgeSure'] + "\n"
+			if((await window.parkeolruConfirm(L['checkAgeSure'] + "\n"
 			+ input[0] + L['YEAR'] + " "
 			+ input[1] + L['MONTH'] + " "
-			+ input[2] + L['DATE'])) return send('caj', { answer: "yes", input: [ input[1], input[2], input[0] ] }, true);
+			+ input[2] + L['DATE']))) return send('caj', { answer: "yes", input: [ input[1], input[2], input[0] ] }, true);
 		}else{
-			if(confirm(L['checkAgeCancel'])) return send('caj', { answer: "no" }, true);
+			if((await window.parkeolruConfirm(L['checkAgeCancel']))) return send('caj', { answer: "no" }, true);
 		}
 	}
 }
-function onMessage(data){
+async // 게스트는 서버에서 내려 준 고정 제목만 선택 가능합니다. 일반 사용자는 입력창 유지.
+function p111bApplyGuestTitles(titles){
+    if(!$data.guest || !Array.isArray(titles) || !titles.length) return;
+    var $old = $("#room-title"), $select = $("<select>").attr('id','room-title');
+    if(!$old.length) return;
+    titles.forEach(function(title){ $select.append($("<option>").val(title).text(title)); });
+    $select.attr('aria-label','게스트 방 제목 선택').css({width:'100%',maxWidth:'100%',boxSizing:'border-box'});
+    $old.replaceWith($select);
+    $stage.talk.attr('placeholder','게스트: 일반 채팅 불가 · /명령어 사용 가능');
+    $stage.chatBtn.attr('title','게스트: /명령어 및 게임 답안 입력 가능 (일반 채팅·귓속말 제한)');
+}
+
+async function onMessage(data){
 	var i;
 	var $target;
 
@@ -2795,8 +3263,10 @@ function onMessage(data){
             });
             break;
 		case 'welcome':
+			$data._moremiPending = null;
 			$data.id = data.id;
 			$data.guest = data.guest;
+			p111bApplyGuestTitles(data.guestRoomTitles);
 			$data.admin = data.admin;
 			$data.users = data.users;
 			$data.robots = {};
@@ -2811,6 +3281,8 @@ function onMessage(data){
 			$data.exordial = (data.exordial !== undefined) ? data.exordial : (($data.users[$data.id] && $data.users[$data.id].exordial) || "");
 			$data.requireNickname = data.requireNickname === true;
 			$data.box = data.box;
+			var selfProfile = $data.users[$data.id] && $data.users[$data.id].profile;
+			$('#use-user-profile').prop('checked', !!selfProfile && selfProfile.useMoremi === false).prop('disabled', !!data.guest);
 			if(data.test) alert(L['welcomeTestServer']);
 			if(location.hash[1]) tryJoin(location.hash.slice(1));
 			updateUI(undefined, true);
@@ -2844,12 +3316,36 @@ function onMessage(data){
 				if(data.nickname !== undefined) $data.nickname = data.nickname;
 				if(data.exordial !== undefined) $data.exordial = data.exordial;
 				if(data.profile){
-					$("#account-info").text(data.profile.title || data.profile.name);
+					$("#account-info").text(badWords(data.profile.title || data.profile.name));
 					$("#room-title").attr('placeholder', (data.profile.title || data.profile.name) + L['roomDefault']);
 				}
 			}
 			updateUserList(true);
 			if($data.room) updateRoom($data.room.gaming);
+			if(data.id == $data.id && $data.users[$data.id]){
+				$('#use-user-profile').prop('checked', $data.users[$data.id].profile.useMoremi === false);
+				updateMe();
+			}
+			if($stage.dialog.profile.is(':visible') && $data._profiled == data.id && $data.users[data.id]){
+				var focused = $data.users[data.id];
+				renderUserAvatar($('.profile-moremi'), focused);
+				$('.profile-image').toggle(!useMoremiForUser(focused));
+			}
+			break;
+		case 'moremiSetting':
+			// 서버 저장 결과를 확인하고 화면/설정값을 같은 상태로 맞춘다.
+			if(data.error){
+				var previous = $data._moremiPending;
+				if(previous) applyOwnMoremiChoice(previous.before);
+				else {
+					var current = $data.users && $data.users[$data.id];
+					$('#use-user-profile').prop('checked', !!current && current.profile && current.profile.useMoremi === false);
+				}
+				alert('사용자 프로필 표시 설정 저장에 실패했습니다. DB 연결 및 서버 로그를 확인해 주세요.');
+			}else if(typeof data.enabled === 'boolean'){
+				applyOwnMoremiChoice(data.enabled);
+			}
+			$data._moremiPending = null;
 			break;
 		case 'conn':
 			$data.setUser(data.user.id, data.user);
@@ -2943,7 +3439,7 @@ function onMessage(data){
 			i = ($target.title || $target.name) + "(#" + data.from.substr(0, 5) + ")";
 			send('friendAddRes', {
 				from: data.from,
-				res: $data.opts.df ? false : confirm(i + L['attemptFriendAdd'])
+				res: $data.opts.df ? false : (await window.parkeolruConfirm(i + L['attemptFriendAdd']))
 			}, true);
 			break;
 		case 'friendAddRes':
@@ -2975,6 +3471,9 @@ function onMessage(data){
 		case 'turnHint':
 			route("turnHint", data);
 			break;
+		case 'freeWordInfo':
+            if($data.room && MODE[$data.room.mode] == 'XBB') $lib.Free.wordInfo(data);
+            break;
 		case 'turnEnd':
 			data.score = Number(data.score);
 			data.bonus = Number(data.bonus);
@@ -3013,7 +3512,7 @@ function onMessage(data){
 		case 'invited':
 			send('inviteRes', {
 				from: data.from,
-				res: $data.opts.di ? false : confirm(data.from + L['invited'])
+				res: $data.opts.di ? false : (await window.parkeolruConfirm(data.from + L['invited']))
 			});
 			break;
 		case 'inviteNo':
@@ -3076,7 +3575,7 @@ function onMessage(data){
 				i = L['server_' + i];
 			}else if(data.code == 416){
 				// 게임 중
-				if(confirm(L['error_'+data.code])){
+				if((await window.parkeolruConfirm(L['error_'+data.code]))){
 					stopBGM();
 					$data._spectate = true;
 					$data._gaming = true;
@@ -3168,6 +3667,11 @@ function runCommand(cmd){
 		'/차단': L['cmd_shut'],
 		'/id': L['cmd_id']
 	};
+	// 귓속말 관련 명령은 게스트에게 안내하지 않습니다.
+	if($data.guest){
+		delete CMD['/ㄷ'];
+		delete CMD['/ㄷㄷ'];
+	}
 	
 	switch(cmd[0].toLowerCase()){
 		case "/ㄱ":
@@ -3228,6 +3732,10 @@ function runCommand(cmd){
 	}
 }
 function sendWhisper(target, text){
+	if($data.guest){
+		notice('게스트는 귓속말을 사용할 수 없습니다.');
+		return;
+	}
 	if(text.length){
 		$data._whisper = target;
 		send('talk', { whisper: target, value: text }, true);
@@ -3485,7 +3993,7 @@ function checkRoom(modify){
 				$stage.dialog.resultSave.show();
 				$data.resulting = true;
 			}
-			clearInterval($data._tTime);
+			stopSmoothTurnTimer();
 		}
 	}
 	if($data._master != $data.room.master){
@@ -3504,10 +4012,10 @@ function updateMe(){
 	var goal = EXP[lv-1];
 	
 	for(i in my.data.record) gw += my.data.record[i][1];
-	renderMoremi(".my-image", my.equip);
+	renderUserAvatar(".my-image", my);
 	// $(".my-image").css('background-image', "url('"+my.profile.image+"')");
 	$(".my-stat-level").replaceWith(getLevelImage(my.data.score).addClass("my-stat-level"));
-	$(".my-stat-name").html(my.profile.title || my.profile.name);
+	$(".my-stat-name").html(badWords(my.profile.title || my.profile.name));
 	$(".my-stat-record").html(L['globalWin'] + " " + gw + L['W']);
 	$(".my-stat-ping").html(commify(my.money) + L['ping']);
 	$(".my-okg .graph-bar").width(($data._playTime % 600000) / 6000 + "%");
@@ -3564,27 +4072,28 @@ function updateUserList(refresh){
 	}
 }
 function userListBar(o, forInvite){
-	var $R;
+	var $R, $avatar;
 	
 	if(forInvite){
 		$R = $("<div>").attr('id', "invite-item-"+o.id).addClass("invite-item users-item")
-		.append($("<div>").addClass("jt-image users-image").css('background-image', "url('"+o.profile.image+"')"))
+		.append($avatar = $("<div>").addClass("jt-image moremi users-image"))
 		.append(getLevelImage(o.data.score).addClass("users-level"))
 		// .append($("<div>").addClass("jt-image users-from").css('background-image', "url('/img/kkutu/"+o.profile.type+".png')"))
-		.append($("<div>").addClass("users-name").html(o.profile.title || o.profile.name))
+		.append($("<div>").addClass("users-name").html(badWords(o.profile.title || o.profile.name)))
 		.on('click', function(e){
 			requestInvite($(e.currentTarget).attr('id').slice(12));
 		});
 	}else{
 		$R = $("<div>").attr('id', "users-item-"+o.id).addClass("users-item")
-		.append($("<div>").addClass("jt-image users-image").css('background-image', "url('"+o.profile.image+"')"))
+		.append($avatar = $("<div>").addClass("jt-image moremi users-image"))
 		.append(getLevelImage(o.data.score).addClass("users-level"))
 		// .append($("<div>").addClass("jt-image users-from").css('background-image', "url('/img/kkutu/"+o.profile.type+".png')"))
-		.append($("<div>").addClass("users-name ellipse").html(o.profile.title || o.profile.name))
+		.append($("<div>").addClass("users-name ellipse").html(badWords(o.profile.title || o.profile.name)))
 		.on('click', function(e){
 			requestProfile($(e.currentTarget).attr('id').slice(11));
 		});
 	}
+	renderUserAvatar($avatar, o);
 	addonNickname($R, o);
 	
 	return $R;
@@ -3649,11 +4158,11 @@ function normalGameUserBar(o){
 		.append($m = $("<div>").addClass("moremi game-user-image"))
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").html(o.profile.title || o.profile.name))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").html(badWords(o.profile.title || o.profile.name)))
 			.append($("<div>").addClass("expl").html(L['LEVEL'] + " " + getLevel(o.data.score)))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
-	renderMoremi($m, o.equip);
+	renderUserAvatar($m, o);
 	global.expl($R);
 	addonNickname($bar, o);
 	if(o.game.team) $n.addClass("team-" + o.game.team);
@@ -3665,7 +4174,7 @@ function miniGameUserBar(o){
 	var $R = $("<div>").attr('id', "game-user-"+o.id).addClass("game-user")
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").html(o.profile.title || o.profile.name))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").html(badWords(o.profile.title || o.profile.name)))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
 	if(o.id == $data.id) $bar.addClass("game-user-my-name");
@@ -3733,12 +4242,12 @@ function updateRoom(gaming){
 				)
 				.append($("<div>").addClass("room-user-title")
 					.append(getLevelImage(o.data.score).addClass("room-user-level"))
-					.append($bar = $("<div>").addClass("room-user-name").html(o.profile.title || o.profile.name))
+					.append($bar = $("<div>").addClass("room-user-name").html(badWords(o.profile.title || o.profile.name)))
 				).on('click', function(e){
 					requestProfile($(e.currentTarget).attr('id').slice(10));
 				})
 			);
-			renderMoremi($m, o.equip);
+			renderUserAvatar($m, o);
 			if(spec) $z.hide();
 			if(o.id == $data.room.master){
 				$y.addClass("room-user-master").html(L['master'] + prac + (spec || ''));
@@ -3778,7 +4287,7 @@ function updateScore(id, score){
 	var i, o, t;
 	
 	if(o = $data["_s"+id]){
-		clearTimeout(o.timer);
+		cancelScoreAnimation(o);
 		o.$obj = selectById("game-user-" + id).find(".game-user-score");
 		o.goal = score;
 	}else{
@@ -3817,7 +4326,7 @@ function updateScore(id, score){
 		}
 		for(i in t.list){
 			if(o = $data["_s"+t.list[i]]){
-				clearTimeout(o.timer);
+				cancelScoreAnimation(o);
 				o.$obj = selectById("game-user-" + t.list[i]).find(".game-user-score");
 				o.goal = t.score;
 			}else{
@@ -3833,14 +4342,31 @@ function updateScore(id, score){
 	}*/
 	return selectById("game-user-" + id);
 }
-function animateScore(o){
-	var v = (o.goal - o.now) * Math.min(1, TICK * 0.01);
-	
-	if(v < 0.1) v = o.goal - o.now;
-	else o.timer = addTimeout(animateScore, TICK, o);
-	
-	o.now += v;
-	drawScore(o.$obj, Math.round(o.now));
+function cancelScoreAnimation(o){
+	if(o.timer != null){
+		if(o._peScoreRAF && window.cancelAnimationFrame) window.cancelAnimationFrame(o.timer);
+		else clearTimeout(o.timer);
+	}
+	o.timer = null;
+	o._peScoreLast = 0;
+	o._peScoreRAF = false;
+}
+function animateScore(o, timestamp){
+	var supportsRAF = typeof window.requestAnimationFrame === 'function';
+	var now = (typeof timestamp === 'number') ? timestamp :
+		(window.performance && window.performance.now ? window.performance.now() : Date.now());
+	var dt = Math.max(0, Math.min(500, now - (o._peScoreLast || (now - 16))));
+	o._peScoreLast = now;
+	var remaining = o.goal - o.now;
+	var step = remaining * (1 - Math.pow(0.7, dt / 30));
+	if(Math.abs(remaining) < 0.5 || Math.abs(step) < 0.1) o.now = o.goal;
+	else o.now += step;
+	var visible = Math.round(o.now);
+	if(o._peScoreShown !== visible){ drawScore(o.$obj, visible); o._peScoreShown = visible; }
+	if(o.now === o.goal){ o.timer = null; o._peScoreLast = 0; return; }
+	o._peScoreRAF = supportsRAF;
+	if(supportsRAF) o.timer = window.requestAnimationFrame(function(t){ animateScore(o, t); });
+	else o.timer = addTimeout(animateScore, 16, o);
 }
 function drawScore($obj, score){
 	var i, sc = (score > 99999) ? (zeroPadding(Math.round(score * 0.001), 4) + 'k') : zeroPadding(score, 5);
@@ -3907,7 +4433,7 @@ function drawMyGoods(avGroup){
 	if(isAll) filter = true;
 	else filter = (avGroup || "").split(',');
 	
-	renderGoods($("#dress-goods"), 'dress', filter, equip, function(e){
+	renderGoods($("#dress-goods"), 'dress', filter, equip, async function(e){
 		var $target = $(e.currentTarget);
 		var id = $target.attr('id').slice(6);
 		var item = iGoods(id);
@@ -3915,7 +4441,7 @@ function drawMyGoods(avGroup){
 		
 		if(e.ctrlKey){
 			if($target.hasClass("dress-equipped")) return fail(426);
-			if(!confirm(L['surePayback'] + commify(Math.round((item.cost || 0) * 0.2)) + L['ping'])) return;
+			if(!(await window.parkeolruConfirm(L['surePayback'] + commify(Math.round((item.cost || 0) * 0.2)) + L['ping']))) return;
 			$.post("/payback/" + id, function(res){
 				if(res.error) return fail(res.error);
 				alert(L['painback']);
@@ -3927,11 +4453,11 @@ function drawMyGoods(avGroup){
 			});
 		}else if(AVAIL_EQUIP.indexOf(item.group) != -1){
 			if(item.group == "Mhand"){
-				isLeft = confirm(L['dressWhichHand']);
+				isLeft = (await window.parkeolruConfirm(L['dressWhichHand']));
 			}
 			requestEquip(id, isLeft);
 		}else if(item.group == "CNS"){
-			if(!confirm(L['sureConsume'])) return;
+			if(!(await window.parkeolruConfirm(L['sureConsume']))) return;
 			$.post("/consume/" + id, function(res){
 				if(res.exp) notice(L['obtainExp'] + ": " + commify(res.exp));
 				if(res.money) notice(L['obtainMoney'] + ": " + commify(res.money));
@@ -3946,14 +4472,14 @@ function drawMyGoods(avGroup){
 		}
 	});
 }
-function requestEquip(id, isLeft){
+async function requestEquip(id, isLeft){
 	var my = $data.users[$data.id];
 	var part = $data.shop[id].group;
 	if(part == "Mhand") part = isLeft ? "Mlhand" : "Mrhand";
 	if(part.substr(0, 3) == "BDG") part = "BDG";
 	var already = my.equip[part] == id;
 	
-	if(confirm(L[already ? 'sureUnequip' : 'sureEquip'] + ": " + L[id][0])){
+	if((await window.parkeolruConfirm(L[already ? 'sureUnequip' : 'sureEquip'] + ": " + L[id][0]))){
 		$.post("/equip/" + id, { isLeft: isLeft }, function(res){
 			if(res.error) return fail(res.error);
 			$data.box = res.box;
@@ -4110,7 +4636,7 @@ function updateCommunity(){
 		$stage.dialog.commFriends.append($("<div>").addClass("cf-item").attr('id', "cfi-" + i)
 			.append($("<div>").addClass("cfi-status cfi-stat-" + (o.server ? 'on' : 'off')))
 			.append($("<div>").addClass("cfi-server").html(o.server ? L['server_' + o.server] : "-"))
-			.append($("<div>").addClass("cfi-name ellipse").html(p ? (p.title || p.name) : L['hidden']))
+			.append($("<div>").addClass("cfi-name ellipse").text(p ? badWords(p.title || p.name) : L['hidden']))
 			.append($("<div>").addClass("cfi-memo ellipse").text(memo))
 			.append($("<div>").addClass("cfi-menu")
 				.append($("<i>").addClass("fa fa-pencil").on('click', requestEditMemo))
@@ -4118,20 +4644,20 @@ function updateCommunity(){
 			)
 		);
 	}
-	function requestEditMemo(e){
+	async function requestEditMemo(e){
 		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
 		var _memo = $data.friends[id];
-		var memo = prompt(L['friendEditMemo'], _memo);
+		var memo = (await window.parkeolruPrompt(L['friendEditMemo'], _memo));
 		
 		if(!memo) return;
 		send('friendEdit', { id: id, memo: memo }, true);
 	}
-	function requestRemoveFriend(e){
+	async function requestRemoveFriend(e){
 		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
 		var memo = $data.friends[id];
 		
 		if($data._friends[id].server) return fail(455);
-		if(!confirm(memo + "(#" + id.substr(0, 5) + ")\n" + L['friendSureRemove'])) return;
+		if(!(await window.parkeolruConfirm(memo + "(#" + id.substr(0, 5) + ")\n" + L['friendSureRemove']))) return;
 		send('friendRemove', { id: id }, true);
 	}
 	$("#CommunityDiag .dialog-title").html(L['communityText'] + " (" + len + " / 100)");
@@ -4142,7 +4668,7 @@ function requestRoomInfo(id){
 	
 	$data._roominfo = id;
 	$("#RoomInfoDiag .dialog-title").html(id + L['sRoomInfo']);
-	$("#ri-title").html((o.password ? "<i class='fa fa-lock'></i>&nbsp;" : "") + o.title);
+	$("#ri-title").html((o.password ? "<i class='fa fa-lock'></i>&nbsp;" : "") + $("<span>").text(badWords(o.title)).html());
 	$("#ri-mode").html(L['mode' + MODE[o.mode]]);
 	$("#ri-round").html(o.round + ", " + o.time + L['SECOND']);
 	$("#ri-limit").html(o.players.length + " / " + o.limit);
@@ -4158,14 +4684,14 @@ function requestRoomInfo(id){
 		
 		$pls.append($("<div>").addClass("ri-player")
 			.append($moremi = $("<div>").addClass("moremi rip-moremi"))
-			.append($p = $("<div>").addClass("ellipse rip-title").html(p.profile.title || p.profile.name))
+			.append($p = $("<div>").addClass("ellipse rip-title").html(badWords(p.profile.title || p.profile.name)))
 			.append($("<div>").addClass("rip-team team-" + rd.t).html($("#team-" + rd.t).html()))
 			.append($("<div>").addClass("rip-form").html(L['pform_' + rd.f]))
 		);
 		if(p.id == o.master) $p.prepend($("<label>").addClass("rip-master").html("[" + L['master'] + "]&nbsp;"));
 		$p.prepend(getLevelImage(p.data.score).addClass("profile-level rip-level"));
 		
-		renderMoremi($moremi, p.equip);
+		renderUserAvatar($moremi, p);
 	});
 	showDialog($stage.dialog.roomInfo);
 	$stage.dialog.roomInfo.show();
@@ -4180,11 +4706,11 @@ function requestProfile(id){
 		notice(L['error_405']);
 		return;
 	}
-	$("#ProfileDiag .dialog-title").html((o.profile.title || o.profile.name) + L['sProfile']);
+	$("#ProfileDiag .dialog-title").text(badWords(o.profile.title || o.profile.name) + L['sProfile']);
 	$(".profile-head").empty().append($pi = $("<div>").addClass("moremi profile-moremi"))
 		.append($("<div>").addClass("profile-head-item")
-			.append(getImage(o.profile.image).addClass("profile-image"))
-			.append($("<div>").addClass("profile-title ellipse").html(o.profile.title || o.profile.name)
+			.append(getImage(o.profile.image).addClass("profile-image").toggle(!useMoremiForUser(o)))
+			.append($("<div>").addClass("profile-title ellipse").html(badWords(o.profile.title || o.profile.name))
 				.append($("<label>").addClass("profile-tag").html(" #" + o.id.toString().substr(0, 5)))
 			)
 		)
@@ -4194,7 +4720,7 @@ function requestProfile(id){
 			.append($("<div>").addClass("profile-score-text").html(commify(o.data.score) + " / " + commify(EXP[i - 1]) + L['PTS']))
 		)
 		.append($ex = $("<div>").addClass("profile-head-item profile-exordial ellipse").text(badWords(o.exordial || ""))
-			.append($("<div>").addClass("expl").css({ 'white-space': "normal", 'width': 300, 'font-size': "11px" }).text(o.exordial))
+			.append($("<div>").addClass("expl").css({ 'white-space': "normal", 'width': 300, 'font-size': "11px" }).text(badWords(o.exordial)))
 		);
 	if(o.robot){
 		$stage.dialog.profileLevel.show();
@@ -4212,7 +4738,7 @@ function requestProfile(id){
 				.append($("<div>").addClass("profile-field-score").html(commify(r[2]) + L['PTS']))
 			);
 		}
-		renderMoremi($pi, o.equip);
+		renderUserAvatar($pi, o);
 	}
 	$data._profiled = id;
 	$stage.dialog.profileKick.hide();
@@ -4236,12 +4762,12 @@ function requestProfile(id){
 	$stage.dialog.profile.show();
 	global.expl($ex);
 }
-function requestInvite(id){
+async function requestInvite(id){
 	var nick;
 	
 	if(id != "AI"){
 		nick = $data.users[id].profile.title || $data.users[id].profile.name;
-		if(!confirm(nick + L['sureInvite'])) return;
+		if(!(await window.parkeolruConfirm(nick + L['sureInvite']))) return;
 	}
 	send('invite', { target: id });
 }
@@ -4260,7 +4786,7 @@ function checkFailCombo(id){
 }
 function clearGame(){
 	if($data._spaced) $lib.Typing.spaceOff();
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	$data._relay = false;
 }
 function gameReady(){
@@ -4548,12 +5074,12 @@ function drawRound(round){
 	
 	$stage.game.round.empty();
 	for(i=0; i<$data.room.round; i++){
-		$stage.game.round.append($l = $("<label>").html($data.room.game.title[i]));
+		$stage.game.round.append($l = $("<label>").text(badWords($data.room.game.title[i])));
 		if((i+1) == round) $l.addClass("rounds-current");
 	}
 }
-function turnGoing(){
-	route("turnGoing");
+function turnGoing(elapsed){
+	route("turnGoing", elapsed);
 }
 function turnHint(data){
 	route("turnHint", data);
@@ -4616,7 +5142,7 @@ function roundEnd(result, data){
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($p = $("<div>").addClass("result-board-rank").html(r.rank + 1))
 			.append(getLevelImage(sc).addClass("result-board-level"))
-			.append($("<div>").addClass("result-board-name").html(o.profile.title || o.profile.name))
+			.append($("<div>").addClass("result-board-name").html(badWords(o.profile.title || o.profile.name)))
 			.append($("<div>").addClass("result-board-score")
 				.html(data.scores ? (L['avg'] + " " + commify(data.scores[r.id]) + L['kpm']) : (commify(r.score || 0) + L['PTS']))
 			)
@@ -4754,7 +5280,7 @@ function drawRanking(ranks){
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($("<div>").addClass("result-board-rank").html(r.rank + 1))
 			.append(getLevelImage(r.score).addClass("result-board-level"))
-			.append($("<div>").addClass("result-board-name").html(o.profile.title || o.profile.name))
+			.append($("<div>").addClass("result-board-name").html(badWords(o.profile.title || o.profile.name)))
 			.append($("<div>").addClass("result-board-score").html(commify(r.score) + L['PTS']))
 			.append($("<div>").addClass("result-board-reward").html(""))
 			.append($v = $("<div>").addClass("result-board-lvup").css('display', me ? "block" : "none")
@@ -4772,7 +5298,7 @@ function drawRanking(ranks){
 function kickVoting(target){
 	var op = $data.users[target].profile;
 	
-	$("#kick-vote-text").html((op.title || op.name) + L['kickVoteText']);
+	$("#kick-vote-text").text(badWords(op.title || op.name) + L['kickVoteText']);
 	$data.kickTime = 10;
 	$data._kickTime = 10;
 	$data._kickTimer = addTimeout(kickVoteTick, 1000);
@@ -4891,16 +5417,39 @@ function onGoods(e){
 		$oj.removeClass("purchase-not-enough");
 	}
 }
+// Display-only shake: browser refresh synchronized (not a 50ms layout jump).
+// One animation owns #Middle; successive long words replace the previous shake.
+var _peLongShakeFrame = 0;
+var _peLongShakeGeneration = 0;
 function vibrate(level){
-	if(level < 1) return;
-	
-	$("#Middle").css('padding-top', level);
-	addTimeout(function(){
-		$("#Middle").css('padding-top', 0);
-		addTimeout(vibrate, 50, level * 0.7);
-	}, 50);
+	var middle = document.getElementById('Middle');
+	level = Number(level) || 0;
+	if (!middle || level < 1) return;
+	if (!window.requestAnimationFrame) return;
+	if (_peLongShakeFrame) window.cancelAnimationFrame(_peLongShakeFrame);
+	var generation = ++_peLongShakeGeneration;
+	var start = null;
+	var duration = Math.min(1200, Math.max(440, 450 + level * 10));
+	var amplitude = Math.min(27, Math.max(3, level * 0.48));
+	middle.classList.add('p112-long-shake-active');
+	function frame(timestamp){
+		if (generation !== _peLongShakeGeneration) return;
+		if (start === null) start = timestamp;
+		var progress = Math.min(1, Math.max(0, (timestamp - start) / duration));
+		var envelope = Math.pow(1 - progress, 1.65);
+		var offset = Math.sin((timestamp - start) * 0.052) * amplitude * envelope;
+		middle.style.setProperty('--p112-long-shake-y', offset.toFixed(3) + 'px');
+		if (progress < 1) {
+			_peLongShakeFrame = window.requestAnimationFrame(frame);
+		} else {
+			_peLongShakeFrame = 0;
+			middle.style.removeProperty('--p112-long-shake-y');
+			middle.classList.remove('p112-long-shake-active');
+		}
+	}
+	_peLongShakeFrame = window.requestAnimationFrame(frame);
 }
-function pushDisplay(text, mean, theme, wc){
+function pushDisplay(text, mean, theme, wc, freeWordSerial){
 	var len;
 	var mode = MODE[$data.room.mode];
 	var isFreeDisplay = mode == "XBB";
@@ -4965,32 +5514,28 @@ function pushDisplay(text, mean, theme, wc){
 		i = $stage.game.display.children("div").get(0);
 		$(i).css(isRev ? 'margin-right' : 'margin-left', ($stage.game.display.width() - 20 * len) * 0.5);
 	}else{
-		j = "";
-		if(isRev) for(i=0; i<len; i++){
-			addTimeout(function(t){
-				if(freeDisplayExpired()) return;
-				playSound(ta);
-				if(t == $data.mission){
-					playSound('mission');
-					j = "<label style='color: #66FF66;'>" + t + "</label>" + j;
-				}else{
-					j = t + j;
-				}
-				$stage.game.display.html(j);
-			}, Number(i) * sg / len, text[len - i - 1]);
+		// Avoid tearing down the entire glyph DOM at every step. Each new
+		// character is inserted once, keeping already painted glyphs stable.
+		// Timing, mission highlighting, sounds and reverse mode stay unchanged.
+		var textSurface = $stage.game.display[0];
+		function revealLetter(t){
+			if (freeDisplayExpired()) return;
+			playSound(ta);
+			var node;
+			if (t == $data.mission) {
+				playSound('mission');
+				node = document.createElement('label');
+				node.style.color = '#66FF66';
+				node.textContent = t;
+			} else {
+				node = document.createTextNode(t);
+			}
+			if (isRev) textSurface.insertBefore(node, textSurface.firstChild);
+			else textSurface.appendChild(node);
 		}
-		else for(i=0; i<len; i++){
-			addTimeout(function(t){
-				if(freeDisplayExpired()) return;
-				playSound(ta);
-				if(t == $data.mission){
-					playSound('mission');
-					j += "<label style='color: #66FF66;'>" + t + "</label>";
-				}else{
-					j += t;
-				}
-				$stage.game.display.html(j);
-			}, Number(i) * sg / len, text[i]);
+		for(i=0; i<len; i++){
+			var offset = isRev ? (len - i - 1) : i;
+			addTimeout(revealLetter, Number(i) * sg / len, text[offset]);
 		}
 	}
 	addTimeout(function(){
@@ -5007,7 +5552,7 @@ function pushDisplay(text, mean, theme, wc){
 					.animate({ 'font-size': 20 }, tick);
 			}, i * tick * 2, i);
 		}
-		addTimeout(pushHistory, tick * 4, text, mean, theme, wc);
+		addTimeout(pushHistory, tick * 4, text, mean, theme, wc, freeWordSerial);
 		if(!expired && !isKKT) playSound(kkt);
 	}, sg);
 }
@@ -5023,7 +5568,7 @@ function pushHint(hint){
 	if(!mobile) $obj.width(0).animate({ width: 215 });
 	global.expl($obj);
 }
-function pushHistory(text, mean, theme, wc){
+function pushHistory(text, mean, theme, wc, freeWordSerial){
 	var $v, $w, $x;
 	var wcs = wc ? wc.split(',') : [], wd = {};
 	var val;
@@ -5034,6 +5579,7 @@ function pushHistory(text, mean, theme, wc){
 		.animate({ width: 200 })
 		.html(text)
 	);
+    if(freeWordSerial != null) $v.attr('data-free-word-serial', String(freeWordSerial));
 	$w = $stage.game.history.children();
 	if($w.length > 6){
 		$w.last().remove();
@@ -5053,12 +5599,33 @@ function pushHistory(text, mean, theme, wc){
 			.html("<h5 style='color: #BBBBBB;'>" + val.html() + "</h5>")
 		);
 	global.expl($v);
+    if(freeWordSerial != null && $data._freeWordInfoPending){
+        var pendingKey = String(freeWordSerial);
+        if($data._freeWordInfoPending[pendingKey]){
+            var pendingInfo = $data._freeWordInfoPending[pendingKey];
+            delete $data._freeWordInfoPending[pendingKey];
+            $lib.Free.wordInfo(pendingInfo);
+        }
+    }
 }
 function processNormal(word, mean){
 	return $("<label>").addClass("word").html(mean);
 }
 function processWord(word, _mean, _theme, _wcs){
-	if(!_mean || _mean.indexOf("＂") == -1) return processNormal(word, _mean);
+    // "Free" and injeong words can have a category but no dictionary definition.
+    // Show their existing category rather than silently returning a blank label.
+    if(!_mean || _mean.indexOf("＂") == -1){
+        var $plain = processNormal(word, _mean || '');
+        if(_theme){
+            String(_theme).split(',').forEach(function(code){
+                code = code.trim();
+                if(!code) return;
+                var display = L['theme_' + code] || code;
+                $plain.append($('<label>').addClass('word-theme').text(display));
+            });
+        }
+        return $plain;
+    }
 	var $R = $("<label>").addClass("word");
 	var means = _mean.split(/＂[0-9]+＂/).slice(1).map(function(m1){
 		return (m1.indexOf("［") == -1) ? [[ m1 ]] : m1.split(/［[0-9]+］/).slice(1).map(function(m2){
@@ -5068,10 +5635,20 @@ function processWord(word, _mean, _theme, _wcs){
 	var types = _wcs ? _wcs.map(function(_wc){
 		return L['class_' + _wc];
 	}) : [];
-	var themes = _theme ? _theme.split(',').map(function(_t){
+	// GAM is an umbrella tag, not a sense-specific classification.
+	var themeCodes = _theme ? _theme.split(',') : [];
+	var hasGameTheme = themeCodes.indexOf('GAM') !== -1;
+	var themes = themeCodes.filter(function(_t){
+		return _t !== 'GAM';
+	}).map(function(_t){
 		return L['theme_' + _t];
-	}) : [];
+	});
 	var ms = means.length > 1;
+	if(hasGameTheme){
+		$R.append($('<label>').addClass('word-m1').append(
+			$('<label>').addClass('word-theme').text(L['theme_GAM'] || '게임')
+		));
+	}
 	
 	means.forEach(function(m1, x1){
 		var $m1 = $("<label>").addClass("word-m1");
@@ -5099,6 +5676,15 @@ function processWord(word, _mean, _theme, _wcs){
 		});
 		$R.append($m1);
 	});
+	// If a word has more theme codes than sense entries, show the extras
+	// instead of silently dropping them (e.g. several KKuTu categories).
+	if(themes.length){
+		var $extra = $('<label>').addClass('word-m1');
+		themes.forEach(function(label){
+			if(label) $extra.append($('<label>').addClass('word-theme').text(label));
+		});
+		if($extra.children().length) $R.append($extra);
+	}
 	function formMean(v){
 		return v.replace(/\$\$[^\$]+\$\$/g, function(item){
 			var txt = item.slice(2, item.length - 2)
@@ -5263,7 +5849,7 @@ function playBGM(key, force){
 	if($data.bgm) $data.bgm.stop();
 
 	// 개인 로비 BGM이 있으면 사운드팩의 LobbyBGM.mp3보다 우선한다.
-	if(key == "lobby" && $personalLobbySound){
+	if(kkutuIsCustomSoundPack() && key == "lobby" && $personalLobbySound && !$personalAudioSounds.lobby){
 		var originalLobby = $sound.lobby;
 		$sound.lobby = $personalLobbySound;
 		$data.bgm = playSound(key, true);
@@ -5282,7 +5868,7 @@ function playSound(key, loop){
 	var src, sound, gain;
 	var volume = kkutuSoundVolume(!!loop);
 
-	sound = $sound[key] || $sound.missing;
+	sound = (kkutuIsCustomSoundPack() && $personalAudioSounds[key]) || $sound[key] || $sound.missing;
 	if(window.hasOwnProperty("AudioBuffer") && sound instanceof AudioBuffer){
 		src = audioContext.createBufferSource();
 		gain = audioContext.createGain();
@@ -5312,12 +5898,12 @@ function stopAllSounds(){
 	
 	for(i in $_sound) $_sound[i].stop();
 }
-function tryJoin(id){
+async function tryJoin(id){
 	var pw;
 	
 	if(!$data.rooms[id]) return;
 	if($data.rooms[id].password){
-		pw = prompt(L['putPassword']);
+		pw = (await window.parkeolruPrompt(L['putPassword']));
 		if(!pw) return;
 	}
 	$data._pw = pw;
@@ -5335,7 +5921,7 @@ function forkChat(){
 	$stage.chat.scrollTop(999999999);
 }
 function badWords(text){
-	return text.replace(BAD, "♥♥");
+	return window.ParkEolruContentFilter ? window.ParkEolruContentFilter.mask(text) : String(text).replace(BAD, function(m){ return "*".repeat(Array.from(m).length); });
 }
 function chatBalloon(text, id, flag){
 	selectById("cb-" + id).remove();
@@ -5377,7 +5963,7 @@ function chat(profile, msg, from, timestamp){
 		chatBalloon(msg, profile.id, $bar);
 	}
 	$stage.chat.append($item = $("<div>").addClass("chat-item")
-		.append($bar = $("<div>").addClass("chat-head ellipse").text(profile.title || profile.name))
+		.append($bar = $("<div>").addClass("chat-head ellipse").text(badWords(profile.title || profile.name)))
 		.append($msg = $("<div>").addClass("chat-body").text(msg))
 		.append($("<div>").addClass("chat-stamp").text(time.toLocaleTimeString()))
 	);
@@ -5391,7 +5977,7 @@ function chat(profile, msg, from, timestamp){
 	if(link = msg.match(/https?:\/\/[\w\.\?\/&#%=-_\+]+/g)){
 		msg = $msg.html();
 		link.forEach(function(item){
-			msg = msg.replace(item, "<a href='#' style='color: #2222FF;' onclick='if(confirm(\"" + L['linkWarning'] + "\")) window.open(\"" + item + "\");'>" + item + "</a>");
+			msg = msg.replace(item, "<a href='#' style='color: #2222FF;' onclick='window.parkeolruConfirm(\"" + L['linkWarning'] + "\").then(function(ok){ if(ok) window.open(\"" + item + "\", \"_blank\", \"noopener,noreferrer\"); }); return false;'>" + item + "</a>");
 		});
 		$msg.html(msg);
 	}
@@ -5506,6 +6092,46 @@ function drawObtain(data){
 	playSound('success');
 	$("#obtain-image").css('background-image', "url(" + iImage(data.key) + ")");
 	$("#obtain-name").html(iName(data.key));
+}
+// Keep the local preview in sync without waiting for the database round-trip.
+// The original OAuth avatar URL remains in the profile, and other clients still
+// receive changes through the server's public updateUser broadcast.
+function applyOwnMoremiChoice(enabled){
+    var own = $data.users && $data.users[$data.id];
+    if(!own || !own.profile || typeof enabled !== 'boolean') return;
+    own.profile.useMoremi = enabled;
+    if($data.usersR && $data.usersR[$data.id] && $data.usersR[$data.id].profile){
+        $data.usersR[$data.id].profile.useMoremi = enabled;
+    }
+    $('#use-user-profile').prop('checked', !enabled);
+    updateMe();
+    updateUserList(true);
+    if($data.room) updateRoom($data.room.gaming);
+    if($stage && $stage.dialog && $stage.dialog.profile && $stage.dialog.profile.is(':visible') && $data._profiled === $data.id){
+        renderUserAvatar($('.profile-moremi'), own);
+        $('.profile-image').toggle(!useMoremiForUser(own));
+    }
+}
+// Central avatar renderer. Account preference is public; OAuth photo is kept intact.
+function useMoremiForUser(user){
+    return !user || !user.profile || user.robot || user.profile.useMoremi !== false;
+}
+function renderUserAvatar(target, user){
+    var $avatar = $(target).empty();
+    var equipped = (user && user.equip) || {};
+    if(useMoremiForUser(user) || !user.profile.image){
+        renderMoremi($avatar, equipped);
+        return;
+    }
+    $avatar.append($('<img>').addClass('moremies moremi-body')
+        .attr('src', user.profile.image)
+        .css({ width: '100%', height: '100%', 'object-fit': 'cover' }));
+    // Badge remains visible over the OAuth profile photo.
+    if(equipped.BDG){
+        $avatar.append($('<img>').addClass('moremies moremi-badge')
+            .attr('src', iImage(equipped.BDG))
+            .css({ width: '100%', height: '100%' }));
+    }
 }
 function renderMoremi(target, equip){
 	var $obj = $(target).empty();

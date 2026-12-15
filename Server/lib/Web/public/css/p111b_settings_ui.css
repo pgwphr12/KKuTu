@@ -1,0 +1,251 @@
+/* 파얼끄투 P1.1.1b: 환경 설정 리디자인 (행 중심 정리형) */
+#SettingDiag {
+  box-sizing: border-box !important;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 16px);
+  min-width: 0 !important;
+  overflow: hidden;
+  padding: 8px 10px 10px;
+  background: #f7f8f4 !important;
+}
+#SettingDiag .dialog-head {
+  height: 25px;
+  min-height: 25px;
+  margin-bottom: 8px;
+  padding: 4px 6px !important;
+  box-sizing: border-box;
+  border-bottom: 1px solid #d8ddd0 !important;
+}
+#SettingDiag .dialog-head .dialog-title {
+  width: calc(100% - 28px) !important;
+  font-size: 14px;
+  line-height: 15px;
+}
+#SettingDiag .dialog-body {
+  display: flex;
+  flex-direction: column;
+  height: calc(100% - 33px);
+  min-height: 0;
+  overflow: hidden;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+#SettingDiag .setting-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 3px;
+  scrollbar-width: thin;
+}
+#SettingDiag .setting-section {
+  margin-bottom: 10px;
+  padding: 10px 11px 11px;
+  border: 1px solid #dde5d8;
+  border-radius: 10px;
+  background: #fcfcfa;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.7);
+}
+#SettingDiag .setting-section-title {
+  display: block;
+  margin: 0 0 9px;
+  padding: 0 0 6px;
+  border-bottom: 1px dashed #d8e0d3;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #465344;
+  text-align: left;
+}
+#SettingDiag .setting-row,
+#SettingDiag .setting-range-row,
+#SettingDiag .setting-action-row,
+#SettingDiag .setting-full-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 2px;
+  box-sizing: border-box;
+}
+#SettingDiag .setting-row + .setting-row,
+#SettingDiag .setting-range-row + .setting-range-row,
+#SettingDiag .setting-row + .setting-range-row,
+#SettingDiag .setting-range-row + .setting-row,
+#SettingDiag .setting-action-row + .setting-row,
+#SettingDiag .setting-row + .setting-action-row,
+#SettingDiag .setting-full-row + .setting-full-row {
+  border-top: 1px solid #eef2eb;
+}
+#SettingDiag .setting-label-group {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#SettingDiag .setting-label {
+  display: block;
+  color: #253024;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+#SettingDiag .setting-desc {
+  display: block;
+  margin-top: 2px;
+  color: #72806d;
+  font-size: 11px;
+  line-height: 15px;
+}
+#SettingDiag .setting-control {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 88px;
+}
+#SettingDiag .setting-control.checkbox {
+  min-width: 24px;
+}
+#SettingDiag input[type="checkbox"] {
+  display: inline-block !important;
+  float: none !important;
+  position: static !important;
+  width: 17px !important;
+  height: 17px !important;
+  min-width: 17px;
+  min-height: 17px;
+  margin: 0 !important;
+  padding: 0 !important;
+  accent-color: #6a9b62;
+  cursor: pointer;
+}
+#SettingDiag input[type="range"] {
+  float: none !important;
+  width: 100% !important;
+  height: 20px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+#SettingDiag .setting-range-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#SettingDiag .setting-range-value {
+  flex: 0 0 42px;
+  min-width: 42px;
+  text-align: right;
+  color: #576753;
+  font-size: 12px;
+  font-weight: 700;
+}
+#SettingDiag select,
+#SettingDiag button#personal-audio-open {
+  float: none !important;
+  position: static !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  margin: 0 !important;
+  padding: 4px 10px !important;
+  border-radius: 7px;
+  font-size: 13px;
+}
+#SettingDiag .setting-input-wrap {
+  flex: 1 1 168px;
+  min-width: 0;
+}
+#SettingDiag button#personal-audio-open {
+  font-weight: 600;
+  color: #2f442a;
+  background: #edf3e8;
+  border: 1px solid #b8cab2;
+  cursor: pointer;
+}
+#SettingDiag .setting-full-row.profile-row {
+  align-items: flex-start;
+}
+#SettingDiag .setting-full-row.profile-row .setting-control {
+  padding-top: 1px;
+}
+#SettingDiag .setting-hint {
+  display: block;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #f1f5ee;
+  color: #64705f;
+  font-size: 11px;
+  line-height: 1.55;
+}
+#SettingDiag .setting-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid #dbe3d6;
+  background: #f7f8f4;
+}
+#SettingDiag .setting-actions-left,
+#SettingDiag .setting-actions-right {
+  display: flex;
+  gap: 8px;
+}
+#SettingDiag .setting-actions button {
+  float: none !important;
+  box-sizing: border-box !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  padding: 5px 16px !important;
+  border-radius: 7px;
+  border: 1px solid #bccab6;
+  background: #eef4e9;
+  color: #2d4028;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#SettingDiag #setting-server { min-width: 96px; }
+#SettingDiag #setting-ok {
+  min-width: 96px;
+  border-color: #598855;
+  background: #6b9f66;
+  color: #fff;
+}
+@media (max-width: 450px) {
+  #SettingDiag { padding: 6px 7px 8px; }
+  #SettingDiag .setting-section { padding: 9px; }
+  #SettingDiag .setting-row,
+  #SettingDiag .setting-range-row,
+  #SettingDiag .setting-action-row,
+  #SettingDiag .setting-full-row { gap: 8px; }
+  #SettingDiag .setting-label { font-size: 12.5px; }
+  #SettingDiag .setting-desc { font-size: 10.5px; }
+  #SettingDiag .setting-range-value { flex-basis: 36px; min-width: 36px; }
+  #SettingDiag .setting-actions { flex-direction: row; }
+  #SettingDiag .setting-actions button { padding: 5px 12px !important; }
+}
+
+/* 설정창도 낮은 화면에서는 내부만 스크롤되도록 높이 제한 */
+#SettingDiag {
+  width: min(395px, calc(100vw - 18px)) !important;
+  height: min(478px, calc(100vh - 18px)) !important;
+}
+
+@supports (height: 100dvh) {
+  #SettingDiag { height: min(478px, calc(100dvh - 18px)) !important; }
+}
+
+/* 커스텀 사운드팩일 때만 개인 음원 업로드 사용 */
+#SettingDiag #personal-audio-row.is-disabled .setting-label,
+#SettingDiag #personal-audio-row.is-disabled .setting-desc { opacity: .55; }
+#SettingDiag #personal-audio-open:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+  color: #70776d;
+  background: #e5e8e2;
+  border-color: #ccd1c9;
+}

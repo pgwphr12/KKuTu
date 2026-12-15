@@ -66,19 +66,18 @@ JLog.info("<< KKuTu Web >>");
 Server.set('views', __dirname + "/views");
 Server.set('view engine', "pug");
 // Cloudflare/WAF: trust X-Forwarded-Proto so req.protocol reflects the visitor-facing HTTPS connection.
-Server.set("trust proxy", process.env.KKUTU_TRUST_PROXY === "1" ? 1 : false);
+Server.set("trust proxy", process.env.KKUTU_TRUST_PROXY === "loopback" ? "loopback" : false);
 Server.use(function(req, res, next){
-	if(Const.WAF && process.env.KKUTU_TRUST_CF_IP_HEADER === "1" && req.headers['cf-connecting-ip']){
+	if(Const.WAF && process.env.KKUTU_TRUST_PROXY === 'loopback' && /^(127\\.0\\.0\\.1|::1|::ffff:127\\.0\\.0\\.1)$/.test(req.socket.remoteAddress || '') && req.headers['cf-connecting-ip']){
 		Object.defineProperty(req, 'ip', { value: req.headers['cf-connecting-ip'], configurable: true });
 	}
 	next();
 });
 Server.use(Express.static(__dirname + "/public"));
 Server.use(Parser.urlencoded({ extended: true }));
-// Use a deployment-specific session secret. Without one, generate an ephemeral strong secret.
-// Set KKUTU_SESSION_SECRET in production so sessions survive restarts.
-var KKUTU_SESSION_SECRET = process.env.KKUTU_SESSION_SECRET || require('crypto').randomBytes(48).toString('hex');
-if(!process.env.KKUTU_SESSION_SECRET) console.warn('[KKuTu] KKUTU_SESSION_SECRET is unset: using an ephemeral secret.');
+// Federation v2 uses signed JSON peer requests. It remains inert unless
+// KKUTU_FEDERATION_ENABLED=true and all peer keys are configured.
+Server.use(Parser.json({ limit: '256kb' }));
 Server.use(Exession({
 	/* use only for redis-installed
 
@@ -86,7 +85,7 @@ Server.use(Exession({
 		client: Redis.createClient(),
 		ttl: 3600 * 12
 	}),*/
-	secret: KKUTU_SESSION_SECRET,
+	secret: (() => { const value = process.env.KKUTU_SESSION_SECRET; if (!value || value.length < 32) throw new Error('Set KKUTU_SESSION_SECRET (at least 32 characters)'); return value; })(),
 	resave: false,
 	saveUninitialized: true
 }));
@@ -159,16 +158,22 @@ DB.ready = function(){
 			}
 		}
 	});
+// MC_EDITOR_LOCAL_GATEWAY_V1
 if(Const.IS_SECURED || Const.WAF) {
-	const options = Secure();
-	const edgePort = Const.EDGE_PORT || 443;
-	const HTTPS_Server = https.createServer(options, Server);
-	if(Const.WAF_GATEWAY) attachWafGateway(HTTPS_Server);
-	HTTPS_Server.listen(edgePort, function(){
-		JLog.success(`Web HTTPS/WSS gateway listening on ${edgePort}`);
-	});
+    // The public advertised EDGE_PORT remains unchanged (443).
+    const localPortText = process.env.KKT_LOCAL_PROXY_PORT;
+    const localMode = localPortText !== undefined;
+    if(localMode && (!/^[0-9]+$/.test(localPortText) || Number(localPortText) < 1024 || Number(localPortText) > 65535)) {
+        throw new Error('Invalid KKT_LOCAL_PROXY_PORT');
+    }
+    const edgePort = localMode ? Number(localPortText) : (Const.EDGE_PORT || 443);
+    const edgeServer = localMode ? require('http').createServer(Server) : https.createServer(Secure(), Server);
+    if(Const.WAF_GATEWAY) attachWafGateway(edgeServer);
+    const ready = function(){ JLog.success('Web gateway listening on ' + edgePort + (localMode ? ' (loopback proxy)' : ' (HTTPS)')); };
+    if(localMode) edgeServer.listen(edgePort, '127.0.0.1', ready);
+    else edgeServer.listen(edgePort, ready);
 } else {
-	Server.listen(Const.MAIN_PORTS[0]);
+    Server.listen(Const.MAIN_PORTS[0]);
 }
 };
 
@@ -236,9 +241,17 @@ function GameClient(id, url){
 function attachWafGateway(edgeServer){
 	edgeServer.on('upgrade', function(req, socket, head){
 		var rawUrl = req.url || '/';
-		var clean = rawUrl.charAt(0) === '/' ? rawUrl.slice(1) : rawUrl;
+		// Unified federation uses distinct public WS paths. The internal Master
+		// and Room workers still look up bare session IDs in PostgreSQL.
+		// Forwarding /game2/ or /room2/ verbatim makes every session look unknown.
+		var integratedMaster = /^\/game2\/unified-[a-f0-9]{48}$/.test(rawUrl);
+		var integratedRoom = /^\/room2\/unified-[a-f0-9]{48}&[1-9][0-9]*&[0-9]+$/.test(rawUrl);
+		var integratedPrefix = rawUrl.indexOf('/game2/') === 0 || rawUrl.indexOf('/room2/') === 0;
+		if(integratedPrefix && !integratedMaster && !integratedRoom){socket.destroy();return;}
+		var upstreamPath = integratedPrefix ? rawUrl.replace(/^\/(?:game2|room2)\//, '/') : rawUrl;
+		var clean = upstreamPath.charAt(0) === '/' ? upstreamPath.slice(1) : upstreamPath;
 		var amp = clean.split('&');
-		var isRoom = amp.length >= 3;
+		var isRoom = integratedPrefix ? integratedRoom : amp.length >= 3;
 		var chan = isRoom ? Number(amp[1]) : 0;
 		var targetPort;
 
@@ -253,7 +266,7 @@ function attachWafGateway(edgeServer){
 		}
 
 		var upstream = Net.connect({ host: GLOBAL.GAME_SERVER_HOST, port: targetPort }, function(){
-			var requestLine = req.method + ' ' + rawUrl + ' HTTP/' + req.httpVersion + '\r\n';
+			var requestLine = req.method + ' ' + upstreamPath + ' HTTP/' + req.httpVersion + '\r\n';
 			var headers = '';
 			for(var i=0; i<req.rawHeaders.length; i += 2){
 				headers += req.rawHeaders[i] + ': ' + req.rawHeaders[i + 1] + '\r\n';
@@ -275,6 +288,8 @@ function attachWafGateway(edgeServer){
 }
 
 require('./unified-server').install(Server, DB, {});
+// Additive partner federation protocol. This does not replace unified-server.
+require('../federation/mount').install(Server, DB);
 ROUTES.forEach(function(v){
 	require(`./routes/${v}`).run(Server, WebInit.page);
 });
@@ -308,8 +323,9 @@ Server.get("/", function(req, res){
 	function onFinish($doc){
 		var id = req.session.id;
 		var authenticated = !!($doc && $doc.profile && $doc.profile.id && !$doc.profile.guest && !$doc.profile.federationGuest && !/^guest:/.test($doc.profile.id));
-		var loginRequired = wantsGame && !authenticated;
-		if(loginRequired) return res.redirect(303, "/login");
+		// 게스트도 일반 게임 서버에 접속할 수 있습니다.
+        // /unified/join 의 별도 로그인 정책은 이 라우트에서 변경하지 않습니다.
+        var loginRequired = false;
 
 		if(authenticated){
 			$doc.profile.sid = req.session.id;
@@ -344,8 +360,8 @@ Server.get("/", function(req, res){
 			'KO_THEME': Const.KO_THEME,
 			'EN_THEME': Const.EN_THEME,
 			'IJP_EXCEPT': Const.IJP_EXCEPT,
-			'ogImage': (process.env.KKUTU_PUBLIC_URL || "https://example.com")+"/img/kkutu/logo.png",
-			'ogURL': (process.env.KKUTU_PUBLIC_URL || "https://example.com")+"/",
+			'ogImage': (process.env.KKUTU_PUBLIC_ORIGIN || "http://localhost:8080") + "/img/kkutu/logo.png",
+			'ogURL': (process.env.KKUTU_PUBLIC_ORIGIN || "http://localhost:8080") + "/",
 			'ogTitle': "글자로 놀자! 파얼끄투",
 			'ogDescription': "끝말잇기가 이렇게 박진감 넘치는 게임이었다니!"
 		});

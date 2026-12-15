@@ -1,0 +1,49 @@
+/* P1.1.2d safe Korean typography, 2026-12-06.
+ * Only existing non-game text leaves are selected. No root/body/control reset.
+ * No layout, weight, size, line-height, transform or position declarations.
+ * Existing NBGothic / mobile Malgun Gothic inheritance remains on protected UI.
+ * Tailwind is NOT required. .font-sans/.font-game are scoped opt-in aliases.
+ */
+@import url('https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap');
+
+/* Common navigation and notice TEXT, never #Top or #Middle themselves. */
+#Top .Menu .menu-btn,
+#Top .Menu .menu-sub-btn,
+#Top .menu-servernav-link,
+#Top #gn-content,
+#Bottom > .bottom-legal,
+/* Portal server-selection page. */
+#Middle .portal-link-grid > .portal-main-link,
+#Middle .server-list-box .server-list-title > label,
+#Middle .server-list-box .server-name,
+#Middle .server-list-box .server-enter,
+#Middle .jjoDisplayBar > #game-start,
+/* Login leaves (including provider labels), not body.login-page. */
+.login-header .login-nav > a,
+.login-panel > .login-desc,
+.login-panel > .login-with,
+.login-panel .login-provider-label,
+.login-footer .login-footer-left > strong,
+.login-footer .login-footer-right > a,
+/* Help text, not an embedded game frame. */
+#Middle #index label,
+#Middle #contents p,
+/* Scoped aliases cannot change a dialog or a game widget. */
+#Middle .portal-link-grid > .portal-main-link.font-sans,
+.login-panel > .login-desc.font-sans {
+  font-family: "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "NBGothic", sans-serif;
+}
+
+/* Decorative headings only. Lobby room-list title remains sans, not Jua. */
+#Middle #holder,
+.login-panel > h1,
+#Middle #holder.font-game,
+.login-panel > h1.font-game {
+  font-family: "Jua", "Noto Sans KR", "Pretendard", "Malgun Gothic", "NBGothic", sans-serif;
+}
+
+/* Intentionally no .dialog/.GameBox/.RoomBox/.MeBox/.UserListBox/.ChatBox,
+ * #Talk/#game-input, timers or score selectors here. An inherit reset would
+ * inherit a polluted ancestor and could erase a widget's existing font.
+ * New Korean fonts are never assigned to any of their ancestors instead.
+ */

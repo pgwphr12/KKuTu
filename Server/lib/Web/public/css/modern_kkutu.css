@@ -22,23 +22,29 @@
 
 /* ===== 로비 상단 버튼 ===== */
 .kkutu-menu{
-	/* 원본 30px 레이아웃 유지 */
-	height: 30px;
+	display: flex;
+	align-items: flex-end;
+	gap: 4px;
+	height: 40px;
 	padding-top: 0;
+	padding-bottom: 0;
 }
 
 .kkutu-menu button{
+	float: none !important;
 	box-sizing: border-box;
-	width: 96px;
-	height: 24px;
-	margin: 0 2px;
-	padding: 2px 7px;
+	min-width: 112px;
+	width: auto;
+	height: 30px;
+	margin: 0;
+	padding: 3px 14px;
 	border: 1px solid rgba(0, 0, 0, 0.10) !important;
-	border-radius: 8px !important;
+	border-radius: 10px 10px 0 0 !important;
 	color: #253025 !important;
 	box-shadow: 0 2px 5px rgba(0,0,0,.10);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 700;
+	line-height: 1;
 	transition:
 		transform 140ms ease,
 		box-shadow 140ms ease,
@@ -48,7 +54,7 @@
 
 .kkutu-menu button:hover{
 	margin-top: 0 !important;
-	height: 24px !important;
+	height: 30px !important;
 	transform: translateY(-2px);
 	filter: brightness(1.04);
 	box-shadow: 0 4px 8px rgba(0,0,0,.14);
@@ -60,9 +66,11 @@
 }
 
 .kkutu-menu .tiny-menu{
-	width: 28px !important;
+	min-width: 34px !important;
+	width: 34px !important;
 	padding-left: 0;
 	padding-right: 0;
+	font-size: 15px;
 }
 
 .kkutu-menu .toggled{
@@ -71,7 +79,6 @@
 	background-color: #475248 !important;
 }
 
-#HelpBtn,
 #SettingBtn{
 	background-color: #E9EEE7 !important;
 }
@@ -82,7 +89,7 @@
 
 #NewRoomBtn{
 	background-color: #68A2DD !important;
-	color: #FFF !important;
+	color: #253025 !important;
 }
 
 #QuickRoomBtn{
@@ -95,7 +102,7 @@
 
 #DictionaryBtn{
 	background-color: #70B879 !important;
-	color: #FFF !important;
+	color: #253025 !important;
 }
 
 #ReplayBtn{
@@ -740,3 +747,78 @@
 		min-height: 28px;
 	}
 }
+
+/* P1.1.1b 로비 상단 메뉴: 지나치게 넓어진 PC 탭 폭 축소
+   기존 Pug(파트너 비활성화/설정창 복구)는 수정하지 않습니다.
+   DOM에 inline display:none이 지정되므로, display 자체는 덮어쓰지 않습니다. */
+@media screen and (min-width: 768px) {
+  .kkutu-menu {
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: 4px;
+    height: 36px;
+    padding: 0;
+  }
+  .kkutu-menu > button {
+    float: none !important;
+    flex: 0 0 122px !important;
+    width: 122px !important;
+    min-width: 122px !important;
+    max-width: 122px !important;
+    box-sizing: border-box !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    margin: 0 !important;
+    padding: 3px 8px !important;
+    border-radius: 9px 9px 0 0 !important;
+    font-size: 13px;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .kkutu-menu > button.tiny-menu,
+  .kkutu-menu > #SettingBtn,
+  .kkutu-menu > #CommunityBtn {
+    flex: 0 0 36px !important;
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    padding: 0 !important;
+    font-size: 16px;
+  }
+  .kkutu-menu > button:hover {
+    height: 32px !important;
+    margin: 0 !important;
+    transform: translateY(-1px);
+  }
+  .kkutu-menu > button.toggled {
+    margin: 0 !important;
+  }
+}
+
+/* P1.1.2d connected panel edges, 2026-12-07.
+ * Desktop float grid: keep original widths, padding and border model.
+ * Mobile panels stack independently and retain their own rounded corners.
+ */
+@media (min-width: 768px) {
+  #Middle > .UserListBox { border-radius: 0 !important; margin-bottom: 0; }
+  #Middle > .RoomListBox { border-radius: 0 12px 0 0 !important; margin-bottom: 0; }
+  #Middle > .RoomBox,
+  #Middle > .GameBox { border-radius: 0 12px 0 0; margin-bottom: 0; }
+  #Middle > .MeBox { border-radius: 0 0 0 12px !important; }
+  #Middle > .ChatBox { border-radius: 0 0 12px 0 !important; }
+  /* This old hover lift would detach the newly joined bottom-left panel. */
+  #Middle > .MeBox { transition: box-shadow 160ms ease; }
+  #Middle > .MeBox:hover { transform: none; }
+}
+/* Opening only: unfold from the vertical center by revealing, never resizing the dialog.
+ * No move/scale, layout change, delayed input or close handler.
+ * display:none -> visible naturally restarts this CSS animation on each open.
+ */
+@keyframes p112-dialog-unfold {
+  from { opacity: 0; clip-path: inset(50% 0 50% 0); }
+  to { opacity: 1; clip-path: inset(-48px -48px -48px -48px); }
+}
+.dialog { animation: p112-dialog-unfold 220ms cubic-bezier(0.2, 0.7, 0.25, 1); }
+/* User-requested: keep this short unfolding cue even when the OS reduces motion. */

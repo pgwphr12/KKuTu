@@ -33,7 +33,7 @@ $lib.Sock.roundReady = function(data, spec){
 	$lib.Sock.drawDisplay();
 	drawRound(data.round);
 	if(!spec) playSound('round_start');
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 };
 $lib.Sock.turnEnd = function(id, data){
 	var $sc = $("<div>").addClass("deltaScore").html("+" + data.score);
@@ -100,8 +100,8 @@ $lib.Sock.drawDisplay = function(){
 $lib.Sock.turnStart = function(data, spec){
 	var i, j;
 	
-	clearInterval($data._tTime);
-	$data._tTime = addInterval(turnGoing, TICK);
+	stopSmoothTurnTimer();
+	startSmoothTurnTimer();
 	playBGM('jaqwi');
 };
 $lib.Sock.turnGoing = $lib.Jaqwi.turnGoing;

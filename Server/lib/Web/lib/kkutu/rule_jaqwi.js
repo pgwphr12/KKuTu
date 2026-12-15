@@ -31,29 +31,29 @@ $lib.Jaqwi.roundReady = function(data){
 		.css('text-align', "center");
 	drawRound(data.round);
 	playSound('round_start');
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 };
 $lib.Jaqwi.turnStart = function(data){
 	$(".game-user-current").removeClass("game-user-current");
 	$(".game-user-bomb").removeClass("game-user-bomb");
 	if($data.room.game.seq.indexOf($data.id) >= 0) $stage.game.here.show();
 	$stage.game.display.html($data._char = data.char);
-	clearInterval($data._tTime);
-	$data._tTime = addInterval(turnGoing, TICK);
+	stopSmoothTurnTimer();
+	startSmoothTurnTimer();
 	playBGM('jaqwi');
 };
-$lib.Jaqwi.turnGoing = function(){
+$lib.Jaqwi.turnGoing = function(elapsed){
 	var $rtb = $stage.game.roundBar;
 	var bRate;
 	var tt;
 	
-	if(!$data.room) clearInterval($data._tTime);
-	$data._roundTime -= TICK;
+	if(!$data.room){ stopSmoothTurnTimer(); return; }
+	elapsed = (typeof elapsed === 'number' && isFinite(elapsed)) ? Math.max(0, elapsed) : TICK;
+	$data._roundTime = Math.max(0, $data._roundTime - elapsed);
 	
 	tt = $data._spectate ? L['stat_spectate'] : ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
-	$rtb
-		.width($data._roundTime/$data.room.time*0.1 + "%")
-		.html(tt);
+	$rtb.width($data._roundTime/$data.room.time*0.1 + "%");
+	if($data._peRoundText !== tt){ $rtb.text(tt); $data._peRoundText = tt; }
 		
 	if(!$rtb.hasClass("round-extreme")) if($data._roundTime <= $data._fastTime){
 		bRate = $data.bgm.currentTime / $data.bgm.duration;

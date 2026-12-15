@@ -367,3 +367,20 @@ body.login-page{
 .login-provider-roblox .login-provider-icon{
 	transform: translateY(-2px);
 }
+
+
+/* KKuTuGame OAuth: official logo with the provider's orange brand color. */
+.login-provider-kkutugame{
+	border-color: #D96912;
+	background-color: #F47A20;
+	color: #FFFFFF;
+}
+.login-provider-kkutugame .login-provider-icon-wrap{
+	border-right-color: rgba(255,255,255,.28);
+	background: rgba(255,255,255,.08);
+}
+.login-provider-kkutugame .login-provider-icon{
+	width: 48px !important;
+	height: 40px !important;
+	object-fit: contain;
+}

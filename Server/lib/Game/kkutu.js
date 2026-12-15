@@ -17,7 +17,10 @@
  */
 
 var GUEST_PERMISSION;
+const GuestPolicy = require('./guest-policy');
+const RoomRules = require('./room-rules');
 var Cluster = require("cluster");
+var ContentFilter = require("../Web/public/js/p111b_content_filter.js");
 var Const = require('../const');
 var Lizard = require('../sub/lizard');
 var JLog = require('../sub/jjlog');
@@ -160,7 +163,7 @@ exports.Robot = function(target, place, level){
 		}
 	};
 	my.chat = function(msg, code){
-		my.publish('chat', { value: msg });
+		my.publish('chat', { value: ContentFilter.mask(msg) });
 	};
 	my.setLevel(level);
 	my.setTeam(0);
@@ -371,8 +374,9 @@ exports.Client = function(socket, profile, sid){
 		if(Cluster.isWorker && type == 'user') process.send({ type: "user-publish", data: data });
 	};
 	my.chat = function(msg, code){
+		if(my.guest) return my.sendError(401);
 		if(my.noChat) return my.send('chat', { notice: true, code: 443 });
-		my.publish('chat', { value: msg, notice: code ? true : false, code: code });
+		my.publish('chat', { value: ContentFilter.mask(msg), notice: code ? true : false, code: code });
 	};
 	my.checkExpire = function(){
 		var now = new Date();
@@ -417,6 +421,10 @@ exports.Client = function(socket, profile, sid){
 		if(profile.exordial !== undefined){
 			my.exordial = profile.exordial;
 			if(my.profile) my.profile.exordial = profile.exordial;
+		}
+		// Account-level public avatar preference, synchronized to every client.
+		if(typeof profile.useMoremi === 'boolean' && my.profile){
+			my.profile.useMoremi = profile.useMoremi;
 		}
 
 		var payload = { id: my.id, profile: my.profile, nickname: my.nickname, exordial: my.exordial };
@@ -471,7 +479,10 @@ exports.Client = function(socket, profile, sid){
 			}*/
 			my.nickname = $user.nickname || (my.profile && (my.profile.title || my.profile.name)) || "닉네임 없음";
 			my.exordial = $user.exordial || "";
+			// Missing values on existing accounts retain the requested default: ON.
+			my.useMoremi = ($user.useMoremi !== false);
 			if(my.profile){
+				my.profile.useMoremi = my.useMoremi;
 				my.profile.nickname = my.nickname;
 				my.profile.title = my.nickname;
 				my.profile.name = my.nickname;
@@ -534,7 +545,9 @@ exports.Client = function(socket, profile, sid){
 		}
 	};
 	my.enter = function(room, spec, pass){
-		var $room, i;
+        var $room, i;
+        if(!room.id){var invalid = RoomRules.optionError(room.opts, my);if(invalid) return my.sendError(invalid);}
+		if(my.guest && !room.id && !GuestPolicy.isAllowedTitle(room.title)) return my.sendError(431);
 		
 		if(my.place){
 			my.send('roomStuck');
@@ -552,6 +565,8 @@ exports.Client = function(socket, profile, sid){
 				}
 				return my.sendError(430, room.id);
 			}
+			var admissionError = RoomRules.entryError($room, my);
+			if(admissionError) return my.sendError(admissionError);
 			if(!spec){
 				if($room.gaming){
 					return my.send('error', { code: 416, target: $room.id });
@@ -759,6 +774,8 @@ exports.Client = function(socket, profile, sid){
 		my.pracRoom.game.hum = 1;
 	};
 	my.setRoom = function(room){
+        var invalid = RoomRules.optionError(room.opts, my);if(invalid) return my.sendError(invalid);
+		if(my.guest && !GuestPolicy.isAllowedTitle(room.title)) return my.sendError(431);
 		var $room = ROOM[my.place];
 		
 		if($room){
@@ -954,6 +971,9 @@ exports.Room = function(room, channel){
 		return false;
 	};
 	my.come = function(client){
+        // The worker is authoritative; master IPC only mirrors an accepted entry.
+        var admissionError = Cluster.isWorker && RoomRules.entryError(my, client);
+        if(admissionError) return client.sendError(admissionError);
 		if(!my.practice) client.place = my.id;
 		
 		if(my.players.push(client.id) == 1){
@@ -970,6 +990,9 @@ exports.Room = function(room, channel){
 		}
 	};
 	my.spectate = function(client, password){
+        // The worker is authoritative; master IPC only mirrors an accepted entry.
+        var admissionError = Cluster.isWorker && RoomRules.entryError(my, client);
+        if(admissionError) return client.sendError(admissionError);
 		if(!my.practice) client.place = my.id;
 		var len = my.players.push(client.id);
 		
@@ -1059,6 +1082,8 @@ exports.Room = function(room, channel){
 				k = Const.OPTIONS[i].name.toLowerCase();
 				my.opts[k] = room.opts[k] && my.rule.opts.includes(i);
 			}
+			// Defense against unsupported combinations in worker/master state.
+			if(my.opts.unknown) my.opts.stackkill = false;
 			if(ijc = my.rule.opts.includes("ijp")){
 				ij = Const[`${my.rule.lang.toUpperCase()}_IJP`];
 				my.opts.injpick = (room.opts.injpick || []).filter(function(item){ return ij.includes(item); });

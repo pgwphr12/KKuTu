@@ -118,8 +118,8 @@
 		$("#shop-hide").on('click', function(e){
 			$("#shop-data tr:not(.gu-new)").toggle();
 		});
-		$("#shop-add").on('click', function(e){
-			var nid = prompt("식별자");
+		$("#shop-add").on('click', async function(e){
+			var nid = (await window.parkeolruPrompt("식별자"));
 			
 			if(!nid) return;
 			$("#shop-data").append($("<tr>").attr('id', "gu-" + nid)
@@ -282,8 +282,8 @@
 				});
 			});
 		});
-		$("#word-add").on('click', function(e){
-			var key = prompt('key (-로 구분)');
+		$("#word-add").on('click', async function(e){
+			var key = (await window.parkeolruPrompt('key (-로 구분)'));
 			
 			if(!key) return;
 			key = key.split('-');
@@ -406,7 +406,7 @@
 			.append($("<button>").attr('id', key+'e').css('float', "left").html("?").on('click', onAction))
 			.append($("<button>").attr('id', key+'d').css('float', "left").html("▼").on('click', onAction));
 	}
-	function onAction(e){
+	async function onAction(e){
 		var key = $(e.currentTarget).attr('id').slice(3).split('-');
 		var code = key.pop();
 		var $target = $("#wr-" + key.join('-'));
@@ -424,7 +424,7 @@
 				$target.remove();
 				break;
 			case 'e':
-				if(temp = prompt("새 key")){
+				if(temp = (await window.parkeolruPrompt("새 key"))){
 					changeId($target, temp);
 				}
 				break;

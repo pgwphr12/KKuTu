@@ -196,13 +196,10 @@ $(document).ready(function(){
 	OPTIONS = JSON.parse($("#OPTIONS").html());
 	MODE = Object.keys(RULE);
 	mobile = $("#mobile").html() == "true";
-	if(mobile) TICK = 200;
-	$data._timePercent = false ? function(){
-		return $data._turnTime / $data.turnTime * 100 + "%";
-	} : function(){
-		var pos = $data._turnSound.audio ? $data._turnSound.audio.currentTime : (audioContext.currentTime - $data._turnSound.startedAt);
-		
-		return (100 - pos/$data.turnTime*100000) + "%";
+	// Mobile also uses display-synchronized rendering; no 200ms throttling.
+	$data._timePercent = function(){
+		var percent = $data.turnTime > 0 ? $data._turnTime / $data.turnTime * 100 : 0;
+		return Math.max(0, Math.min(100, percent)) + "%";
 	};
 	$data.setRoom = function(id, data){
 		var isLobby = getOnly() == "for-lobby";
@@ -284,6 +281,10 @@ $(document).ready(function(){
 			: $stage.talk.val();
 		if(!value) return;
 		var o = { value: value.trim() };
+		if($data.guest && o.value[0] !== '/' && !(($stage.game.here.is(':visible') || $data._relay) && (($data.room && $data.room.gaming) || $data.practicing))){
+			if(typeof notice === 'function') notice('게스트는 일반 채팅을 사용할 수 없습니다. (/명령어는 가능)');
+			return;
+		}
 		if(o.value[0] == "/"){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
@@ -373,14 +374,18 @@ $(document).ready(function(){
 		showDialog($stage.dialog.help);
 	});
 	$stage.menu.setting.on('click', function(e){
+		if($data.users && $data.users[$data.id]){
+			var ownProfile = $data.users[$data.id].profile;
+			$('#use-user-profile').prop('checked', !!ownProfile && ownProfile.useMoremi === false);
+		}
 		showDialog($stage.dialog.setting);
 	});
 	$stage.menu.community.on('click', function(e){
 		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
 	});
-	$stage.dialog.commFriendAdd.on('click', function(e){
-		var id = prompt(L['friendAddNotice']);
+	$stage.dialog.commFriendAdd.on('click', async function(e){
+		var id = (await window.parkeolruPrompt(L['friendAddNotice']));
 		
 		if(!id) return;
 		if(!$data.users[id]) return fail(450);
@@ -573,9 +578,9 @@ $(document).ready(function(){
 	$stage.menu.start.on('click', function(e){
 		send('start');
 	});
-	$stage.menu.exit.on('click', function(e){
+	$stage.menu.exit.on('click', async function(e){
 		if($data.room.gaming){
-			if(!confirm(L['sureExit'])) return;
+			if(!(await window.parkeolruConfirm(L['sureExit']))) return;
 			clearGame();
 		}
 		send('leave');
@@ -633,6 +638,16 @@ $(document).ready(function(){
 			ou: $("#only-unlock").is(":checked")
 		});
 		$.cookie('kks', JSON.stringify($data.opts));
+		var own = $data.users && $data.users[$data.id];
+		if(!$data.guest && own && own.profile){
+			var requested = $('#use-user-profile').is(':checked');
+			if(requested !== (own.profile.useMoremi === false)){
+				var desiredMoremi = !requested;
+				$data._moremiPending = { before: own.profile.useMoremi !== false, desired: desiredMoremi };
+				applyOwnMoremiChoice(desiredMoremi);
+				send('setMoremi', { enabled: desiredMoremi }, true);
+			}
+		}
 		$stage.dialog.setting.hide();
 	});
 	$stage.dialog.profileLevel.on('click', function(e){
@@ -757,8 +772,8 @@ $(document).ready(function(){
 		$stage.dialog.roomInfo.hide();
 		tryJoin($data._roominfo);
 	});
-	$stage.dialog.profileHandover.on('click', function(e){
-		if(!confirm(L['sureHandover'])) return;
+	$stage.dialog.profileHandover.on('click', async function(e){
+		if(!(await window.parkeolruConfirm(L['sureHandover']))) return;
 		send('handover', { target: $data._profiled });
 	});
 	$stage.dialog.profileKick.on('click', function(e){
@@ -786,7 +801,7 @@ $(document).ready(function(){
 			drawMyDress();
 		});
 	});
-	$stage.dialog.dressOK.on('click', function(e){
+	$stage.dialog.dressOK.on('click', async function(e){
 		var $button = $(e.currentTarget);
 		var data = {};
 		var my = $data.users[$data.id];
@@ -845,7 +860,7 @@ $(document).ready(function(){
 		}
 
 		if(data.nickname !== undefined){
-			if(confirm(L.sureChangeNick)) submitProfile();
+			if((await window.parkeolruConfirm(L.sureChangeNick))) submitProfile();
 			else $button.attr('disabled', false);
 		}else submitProfile();
 	});
@@ -862,9 +877,9 @@ $(document).ready(function(){
 		if($data._gaming) return fail(438);
 		if(showDialog($stage.dialog.charFactory)) drawCharFactory();
 	});
-	$stage.dialog.cfCompose.on('click', function(e){
+	$stage.dialog.cfCompose.on('click', async function(e){
 		if(!$stage.dialog.cfCompose.hasClass("cf-composable")) return fail(436);
-		if(!confirm(L['cfSureCompose'])) return;
+		if(!(await window.parkeolruConfirm(L['cfSureCompose']))) return;
 		
 		$.post("/cf", { tray: $data._tray.join('|') }, function(res){
 			var i;

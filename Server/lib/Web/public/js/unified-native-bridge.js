@@ -22,7 +22,39 @@
   function inputMode(next){mode=next;$data._wordInputMode=next;$stage.game.here.show().css('display','flex').attr('data-mode',next);$stage.game.hereText.prop('readOnly',false).attr('placeholder',next==='answer'?'낱말 입력 · 힌트 사용 시 점수 50%':next==='hint'?'상대에게 알려줄 힌트 입력':'다음 차례 낱말 예측');$('#UnifiedWordSubmit').text(next==='answer'?'입력':next==='hint'?'힌트':'예측');}
   function submit(){if(!$data.room||!$data.room.gaming||$data._replay||compose)return;var value=$stage.game.hereText.val().trim();if(!value)return;if(mode==='answer'){send('talk',{value:value,relay:true});$stage.game.hereText.val('');}else send(mode==='hint'?'playerHint':'checkPrediction',{value:value});}
   // Keep normal chat separate from the game's answer/hint input.
-  $stage.game.here.off('click');$stage.talk.off('keyup');$stage.game.hereText.off('keydown').on('compositionstart',function(){compose=true;}).on('compositionend',function(){compose=false;}).on('keydown.unifiedInput',function(e){if((e.key==='Enter'||e.keyCode===13)&&!compose&&!e.originalEvent?.isComposing){e.preventDefault();submit();}});
+  // Mobile Chrome/IME: finalize input before sending; one Enter must not require a second press.
+  var unifiedEnterTimer = null, unifiedEnterPending = false, unifiedLastSentAt = 0, unifiedLastSentText = '';
+  function submitUnifiedOnce(){
+    if(unifiedEnterTimer !== null) return;
+    unifiedEnterTimer = setTimeout(function(){
+      unifiedEnterTimer = null;
+      if(compose){ unifiedEnterPending = true; return; }
+      var value = String($stage.game.hereText.val() || '').trim();
+      if(!value) return;
+      var now = Date.now();
+      if(now - unifiedLastSentAt < 240 && value === unifiedLastSentText) return;
+      unifiedLastSentAt = now;
+      unifiedLastSentText = value;
+      submit();
+    },16);
+  }
+  $stage.game.here.off('click');$stage.talk.off('keyup');
+  $stage.game.hereText.off('.p111bEnter').off('keydown').attr('enterkeyhint','send')
+    .on('compositionstart.unifiedInput',function(){compose=true;})
+    .on('compositionend.unifiedInput',function(){compose=false;if(unifiedEnterPending){unifiedEnterPending=false;submitUnifiedOnce();}})
+    .on('keydown.unifiedInput keyup.unifiedInput',function(e){
+      var original = e.originalEvent || e;
+      if(e.key !== 'Enter' && e.keyCode !== 13 && e.which !== 13)return;
+      if(e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)return;
+      if(compose || e.isComposing || original.isComposing){unifiedEnterPending=true;return;}
+      e.preventDefault();submitUnifiedOnce();
+    })
+    .on('beforeinput.unifiedInput',function(e){
+      var original=e.originalEvent||e;
+      if(original.inputType!=='insertParagraph' && original.inputType!=='insertLineBreak')return;
+      if(compose || original.isComposing){unifiedEnterPending=true;return;}
+      e.preventDefault();submitUnifiedOnce();
+    });
   $('#UnifiedWordSubmit').on('click',submit);
   $stage.chatBtn.off('click').on('click.unifiedChat',function(){var value=$stage.talk.val().trim();if(!value)return;if(value.charAt(0)==='/')runCommand(value.split(' '));else send('talk',{value:value,scope:$data.room?'room':'main'});$stage.talk.val('');});
   function useHint(index){if(mode==='answer'&&!$data._replay)send('usePlayerHint',{index:index});}

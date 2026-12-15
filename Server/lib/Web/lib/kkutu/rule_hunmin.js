@@ -50,11 +50,11 @@ $lib.Hunmin.turnStart = function(data){
 	$stage.game.items.html($data.mission = data.mission);
 	
 	ws.onmessage = _onMessage;
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	clearTrespasses();
 	$data._chars = [ data.char, data.subChar ];
 	$data._speed = data.speed;
-	$data._tTime = addInterval(turnGoing, TICK);
+	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
 	$data._turnTime = data.turnTime;
 	$data._roundTime = data.roundTime;
@@ -73,7 +73,7 @@ $lib.Hunmin.turnEnd = function(id, data){
 	
 	$data._turnSound.stop();
 	addScore(id, data.score);
-	clearInterval($data._tTime);
+	stopSmoothTurnTimer();
 	if(data.ok){
 		clearTimeout($data._fail);
 		$stage.game.here.hide();

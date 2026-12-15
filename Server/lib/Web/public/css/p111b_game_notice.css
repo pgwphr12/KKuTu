@@ -1,0 +1,152 @@
+
+/* 파얼끄투 게임 내 알림: 브라우저 alert() 대체 UI */
+#GameAlertDiag {
+  box-sizing: border-box !important;
+  width: min(450px, calc(100vw - 24px)) !important;
+  height: auto !important;
+  min-height: 205px;
+  max-height: calc(100vh - 24px);
+  padding: 6px 10px 10px !important;
+  background: #eee !important;
+  z-index: 9000 !important;
+  overflow: hidden;
+}
+#GameAlertDiag .dialog-head {
+  position: relative;
+  box-sizing: border-box;
+  height: 23px;
+  min-height: 23px;
+  padding: 4px 6px !important;
+  margin-bottom: 7px;
+  background-color: #dedede !important;
+  border-radius: 6px;
+}
+#GameAlertDiag .dialog-head .dialog-title {
+  float: none;
+  display: block;
+  width: calc(100% - 30px) !important;
+  font-size: 14px;
+  line-height: 15px;
+  font-weight: 700;
+  text-align: left;
+}
+#GameAlertDiag .game-alert-close {
+  position: absolute;
+  right: 5px;
+  top: 3px;
+  float: none;
+  display: block;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  background: #ee5b5b;
+  border: none;
+  cursor: pointer;
+}
+#GameAlertDiag .game-alert-close:hover { background: #d94c4c; }
+#GameAlertDiag .dialog-body {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 157px;
+  max-height: calc(100vh - 65px);
+  padding: 8px 2px 0;
+  font-size: 14px;
+}
+#GameAlertDiag .game-alert-message {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  min-height: 76px;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: #171717;
+}
+#GameAlertDiag .game-alert-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 0 2px;
+}
+#GameAlertDiag #game-alert-ok {
+  float: none;
+  box-sizing: border-box;
+  min-width: 120px;
+  height: 45px;
+  padding: 5px 16px;
+  margin: 0;
+  border: 1px solid #b7b7b7;
+  border-radius: 15px;
+  background: #f0f0f0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111;
+  cursor: pointer;
+}
+#GameAlertDiag #game-alert-ok:hover { background: #e3e3e3; }
+@media (max-width: 480px) {
+  #GameAlertDiag { min-height: 185px; }
+  #GameAlertDiag .game-alert-message { font-size: 15px; }
+  #GameAlertDiag #game-alert-ok { min-width: 98px; height: 38px; font-size: 15px; }
+}
+
+/* 작은 알림창: 오래 걸리는 native alert 없이 버튼은 항상 화면 안에 유지 */
+#GameAlertDiag {
+  box-sizing: border-box !important;
+  width: min(362px, calc(100vw - 18px)) !important;
+  height: min(158px, calc(100vh - 18px)) !important;
+  min-height: 0 !important;
+  max-height: calc(100vh - 18px) !important;
+  padding: 5px 8px 7px !important;
+}
+#GameAlertDiag .dialog-head {
+  height: 20px !important;
+  min-height: 20px !important;
+  padding: 3px 5px !important;
+  margin-bottom: 4px;
+}
+#GameAlertDiag .dialog-head .dialog-title { font-size: 12px; line-height: 13px; }
+#GameAlertDiag .dialog-body {
+  box-sizing: border-box;
+  display: flex;
+  height: calc(100% - 24px) !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 2px 1px 0 !important;
+}
+#GameAlertDiag .game-alert-message {
+  flex: 1 1 auto;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding: 5px 7px !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-y: auto;
+}
+#GameAlertDiag .game-alert-actions { padding: 4px 0 0 !important; }
+#GameAlertDiag #game-alert-ok {
+  min-width: 82px !important;
+  height: 29px !important;
+  padding: 3px 11px !important;
+  border-radius: 8px !important;
+  font-size: 12.5px !important;
+}
+@media (max-width: 480px) {
+  #GameAlertDiag { min-height: 0 !important; }
+  #GameAlertDiag .game-alert-message { font-size: 12.5px !important; }
+}
+
+@supports (height: 100dvh) {
+  #GameAlertDiag { height: min(158px, calc(100dvh - 18px)) !important; }
+}

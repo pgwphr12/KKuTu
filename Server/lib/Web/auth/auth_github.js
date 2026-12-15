@@ -2,7 +2,7 @@ const config = require('../../sub/auth.json');
 
 module.exports.config = {
     strategy: require('passport-github').Strategy,
-    color: '#B6B9BD',
+    color: '#FFFFFF',
     fontColor: '#000000',
     vendor: 'github',
     displayName: 'withGithub'

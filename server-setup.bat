@@ -1,5 +1,7 @@
-cd ./Server
-node setup
-cd ./lib
-echo npm start > ../run.bat
-grunt default pack
+@echo off
+setlocal
+pushd "%~dp0Server\lib" || exit /b 1
+call npm ci
+set "rc=%errorlevel%"
+popd
+exit /b %rc%

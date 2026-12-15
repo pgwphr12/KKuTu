@@ -50,6 +50,7 @@ var RESERVED = {};
 const CHAN = process.env['CHANNEL'];
 const DEVELOP = Master.DEVELOP;
 const GUEST_PERMISSION = Master.GUEST_PERMISSION;
+const GuestPolicy = require('./guest-policy');
 const ENABLE_ROUND_TIME = Master.ENABLE_ROUND_TIME;
 const ENABLE_FORM = Master.ENABLE_FORM;
 const MODE_LENGTH = Master.MODE_LENGTH;
@@ -57,7 +58,7 @@ const MODE_LENGTH = Master.MODE_LENGTH;
 /* Chat link blocking [S] */
 function isAllowedChatHost(host){
 	host = String(host || "").toLowerCase().replace(/\.$/, "");
-	var allowed = [ "kkutugame.kr", "kkutu.pe.kr" ].concat((process.env.KKUTU_CHAT_ALLOWED_HOSTS || "").toLowerCase().split(",").map(function(v){return v.trim();}).filter(Boolean));
+	var allowed = (process.env.KKUTU_ALLOWED_CHAT_HOSTS || "").split(",").map(function(h){ return h.trim().toLowerCase(); }).filter(Boolean);
 	for(var i=0; i<allowed.length; i++){
 		if(host === allowed[i] || host.slice(-(allowed[i].length + 1)) === "." + allowed[i]) return true;
 	}
@@ -212,7 +213,6 @@ Server.on('connection', function(socket, info){
 	}
 	MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
 		$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
-		if($c.guest){$c.sendError(402);$c.socket.close();return;} // Pearl allows signed-in members only.
 		$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
 		
 		/* Enhanced User Block System [S] */
@@ -289,9 +289,10 @@ KKuTu.onClientMessage = function($c, msg){
 			$c.refresh();
 			break;
 		case 'talk':
+			if($c.guest && !msg.relay) return $c.sendError(401);
 			if(!msg.value) return;
 			if(!msg.value.substr) return;
-			if(!GUEST_PERMISSION.talk) if($c.guest){
+			if(!GUEST_PERMISSION.talk && $c.guest && !msg.relay){
 				$c.send('error', { code: 401 });
 				return;
 			}
@@ -301,6 +302,7 @@ KKuTu.onClientMessage = function($c, msg){
 				else if(!(temp = ROOM[$c.place])) return;
 				if(!temp.gaming) return;
 				if(temp.game.late){
+					if($c.guest) return $c.sendError(401);
 					if(rejectBlockedChatLink($c, msg.value)) return;
 					$c.chat(msg.value);
 				}else if(!temp.game.loading){
@@ -330,6 +332,10 @@ KKuTu.onClientMessage = function($c, msg){
 			break;
 		case 'enter':
 		case 'setRoom':
+			if($c.guest && (msg.type === 'setRoom' || !msg.id)){
+				if(!GuestPolicy.isAllowedTitle(msg.title)) return $c.sendError(431);
+				msg.title = msg.title.trim();
+			}
 			if(!msg.title) stable = false;
 			if(!msg.limit) stable = false;
 			if(!msg.round) stable = false;

@@ -1,0 +1,94 @@
+/* 파얼끄투 공통 알림창. 기존 게임 UI 컴포넌트와 이름이 충돌하지 않게 범위 한정. */
+#p111b-global-alert {
+  box-sizing: border-box !important;
+  position: fixed !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  z-index: 2147483000 !important;
+  width: min(362px, calc(100vw - 18px)) !important;
+  max-height: calc(100vh - 18px) !important;
+  margin: 0 !important;
+  padding: 7px 9px !important;
+  background: #f3f3ef !important;
+  border: 1px solid #c6ccc2 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .25) !important;
+  color: #252a24 !important;
+  font: 13px/1.45 sans-serif !important;
+  text-align: left !important;
+  overflow: auto !important;
+}
+#p111b-global-alert[hidden] { display: none !important; }
+#p111b-global-alert .p111b-global-alert-head {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  height: 24px !important;
+  margin: 0 0 5px !important;
+  padding: 0 1px 5px !important;
+  border-bottom: 1px solid #d5dcd0 !important;
+  color: #3d5339 !important;
+}
+#p111b-global-alert .p111b-global-alert-head strong { font-size: 13px !important; }
+#p111b-global-alert button {
+  position: static !important;
+  display: inline-block !important;
+  float: none !important;
+  box-sizing: border-box !important;
+  font: 12px sans-serif !important;
+  cursor: pointer !important;
+}
+#p111b-global-alert .p111b-global-alert-close {
+  width: 23px !important;
+  height: 23px !important;
+  min-width: 23px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: #6b7566 !important;
+  font-size: 19px !important;
+}
+#p111b-global-alert .p111b-global-alert-message {
+  box-sizing: border-box !important;
+  display: block !important;
+  min-height: 42px !important;
+  max-height: min(45vh, 240px) !important;
+  margin: 0 !important;
+  padding: 11px 7px !important;
+  overflow-y: auto !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  color: #1b221a !important;
+  text-align: center !important;
+  font-size: 13px !important;
+}
+#p111b-global-alert .p111b-global-alert-actions {
+  display: flex !important;
+  justify-content: flex-end !important;
+  padding-top: 5px !important;
+}
+#p111b-global-alert .p111b-global-alert-ok {
+  width: 80px !important;
+  min-width: 80px !important;
+  height: 30px !important;
+  margin: 0 !important;
+  padding: 3px 12px !important;
+  border: 1px solid #92b08a !important;
+  border-radius: 7px !important;
+  background: #e6f0df !important;
+  color: #294025 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+#p111b-global-alert .p111b-global-alert-ok:hover { background: #dcebd3 !important; }
+
+/* P1.1.2d: same center-out reveal as the game dialogs.
+ * Only paint changes; preserve centering transform and all dimensions.
+ * Explicit user preference: keep enabled with OS reduced-motion too. */
+@keyframes p112-alert-unfold {
+  from { opacity: 0; clip-path: inset(50% 0 50% 0); }
+  to { opacity: 1; clip-path: inset(-48px -48px -48px -48px); }
+}
+#p111b-global-alert { animation: p112-alert-unfold 220ms cubic-bezier(0.2, 0.7, 0.25, 1); }

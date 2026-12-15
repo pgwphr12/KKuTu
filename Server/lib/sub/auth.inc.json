@@ -1,66 +1,71 @@
 {
-    "daldalso": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/daldalso/callback"
-    },
-    "naver": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/naver/callback"
-    },
-    "facebook": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/facebook/callback"
-    },
-    "google": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/google/callback"
-    },
-    "twitter": {
-        "consumerKey": "",
-        "consumerSecret": "",
-        "callbackURL": "/login/twitter/callback"
-    },
-    "kakao": {
-        "clientID": "",
-        "callbackURL": "/login/kakao/callback"
-    },
-    "discord": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/discord/callback"
-    },
-    "roblox": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/roblox/callback"
-    },
-    "twitch": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/twitch/callback"
-    },
-    "github": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/github/callback"
-    },
-    "line": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/line/callback"
-    },
-    "instagram": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/instagram/callback"
-    },
-    "spotify": {
-        "clientID": "",
-        "clientSecret": "",
-        "callbackURL": "/login/spotify/callback"
-    }
+  "daldalso": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "naver": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "facebook": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "google": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "twitter": {
+    "consumerKey": "",
+    "consumerSecret": "",
+    "callbackURL": ""
+  },
+  "kakao": {
+    "clientID": "",
+    "callbackURL": ""
+  },
+  "discord": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "roblox": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "twitch": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "github": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "line": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "instagram": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "spotify": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  },
+  "osu": {
+    "clientID": "",
+    "clientSecret": "",
+    "callbackURL": ""
+  }
 }

@@ -1,0 +1,10 @@
+Font Awesome 4.4.1 (unchanged WOFF)
+Copyright Dave Gandy 2015. All rights reserved.
+https://fontawesome.com/v4/license/
+Font: SIL OFL 1.1; CSS: MIT (existing CSS notices preserved).
+
+NanumBarunGothic Light, version 1.002 (2013), unchanged WOFF
+Copyright (c) 2013 NHN Corporation. All rights reserved. Font designed by FONTRIX Inc.
+Reserved font names: 나눔, 네이버 나눔, 나눔고딕, 네이버 나눔고딕, 나눔명조, 네이버 나눔명조, 나눔손글씨, 네이버 나눔손글씨, 나눔펜, 네이버 나눔펜, 나눔붓, 네이버 나눔붓, 나눔손글씨펜, 나눔손글씨붓, 나눔고딕에코, 네이버 나눔고딕에코, 나눔명조에코, 네이버 나눔명조에코, 나눔고딕라이트, 네이버 나눔고딕라이트, 나눔바른고딕, 네이버나눔바른고딕, 나눔스퀘어라운드, 나눔바른펜, 마루 부리, 나눔스퀘어네오 (see official notice for authoritative list).
+https://help.naver.com/service/30016/contents/18088?lang=ko&osType=PC
+Fonts licensed under SIL OFL 1.1; see OFL-1.1.txt. No font changes made.

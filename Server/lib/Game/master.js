@@ -17,6 +17,7 @@
  */
 
 var Cluster = require("cluster");
+var ContentFilter = require("../Web/public/js/p111b_content_filter.js");
 var File = require('fs');
 var WebSocket = require('ws');
 var https = require('https');
@@ -43,10 +44,11 @@ var SID;
 var WDIC = {};
 
 const DEVELOP = exports.DEVELOP = global.test || false;
+const GuestPolicy = require('./guest-policy');
 const GUEST_PERMISSION = exports.GUEST_PERMISSION = {
 	'create': true,
 	'enter': true,
-	'talk': true,
+	'talk': false,
 	'practice': true,
 	'ready': true,
 	'start': true,
@@ -64,7 +66,7 @@ const PORT = process.env['KKUTU_PORT'];
 /* Chat link blocking [S] */
 function isAllowedChatHost(host){
 	host = String(host || "").toLowerCase().replace(/\.$/, "");
-	var allowed = [ "kkutugame.kr", "kkutu.pe.kr" ].concat((process.env.KKUTU_CHAT_ALLOWED_HOSTS || "").toLowerCase().split(",").map(function(v){return v.trim();}).filter(Boolean));
+	var allowed = (process.env.KKUTU_ALLOWED_CHAT_HOSTS || "").split(",").map(function(h){ return h.trim().toLowerCase(); }).filter(Boolean);
 	for(var i=0; i<allowed.length; i++){
 		if(host === allowed[i] || host.slice(-(allowed[i].length + 1)) === "." + allowed[i]) return true;
 	}
@@ -429,7 +431,6 @@ exports.init = function(_SID, CHAN){
 			}
 			MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
 				$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
-		if($c.guest){$c.sendError(402);$c.socket.close();return;} // Pearl allows signed-in members only.
 				$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
 				/* Enhanced User Block System [S] */
 				$c.remoteAddress = Const.WAF
@@ -447,11 +448,6 @@ exports.init = function(_SID, CHAN){
 					return;
 				}
 				if($c.guest){
-					if(SID != "0"){
-						$c.sendError(402);
-						$c.socket.close();
-						return;
-					}
 					if(KKuTu.NIGHT){
 						$c.sendError(440);
 						$c.socket.close();
@@ -502,7 +498,7 @@ exports.init = function(_SID, CHAN){
 					/* Enhanced User Block System [E] */
 						DIC[$c.id] = $c;
 						DNAME[($c.profile.title || $c.profile.name).replace(/\s/g, "")] = $c.id;
-						MainDB.users.update([ '_id', $c.id ]).set([ 'server', SID ]).on();
+						if(!$c.guest) MainDB.users.update([ '_id', $c.id ]).set([ 'server', SID ]).on();
 
 						if (($c.guest && GLOBAL.GOOGLE_RECAPTCHA_TO_GUEST) || GLOBAL.GOOGLE_RECAPTCHA_TO_USER) {
 							$c.socket.send(JSON.stringify({
@@ -542,6 +538,7 @@ function joinNewUser($c) {
 	$c.send('welcome', {
 		id: $c.id,
 		guest: $c.guest,
+		guestRoomTitles: $c.guest ? GuestPolicy.TITLES : undefined,
 		box: $c.box,
 		playTime: $c.data.playTime,
 		okg: $c.okgCount,
@@ -598,7 +595,7 @@ function processClientRequest($c, msg) {
 	var now = (new Date()).getTime();
 
 	// 최초 닉네임을 정하기 전에는 프로필 설정 외의 게임 동작을 허용하지 않는다.
-	if($c.requireNickname && msg.type !== 'updateProfile' && msg.type !== 'refresh'){
+	if($c.requireNickname && msg.type !== 'updateProfile' && msg.type !== 'setMoremi' && msg.type !== 'refresh'){
 		$c.send('nicknameRequired');
 		return;
 	}
@@ -614,6 +611,7 @@ function processClientRequest($c, msg) {
 			$c.refresh();
 			break;
 		case 'talk':
+			if ($c.guest) return $c.sendError(401);
 			if (!msg.value) return;
 			if (!msg.value.substr) return;
 			if (!GUEST_PERMISSION.talk) if ($c.guest) {
@@ -626,6 +624,7 @@ function processClientRequest($c, msg) {
 			if ($c.admin) {
 				if (!processAdmin($c.id, msg.value)) break;
 			}
+			msg.value = ContentFilter.mask(msg.value);
 			checkTailUser($c.id, $c.place, msg);
 			if (msg.whisper) {
 				msg.whisper.split(',').forEach(v => {
@@ -682,6 +681,10 @@ function processClientRequest($c, msg) {
 			break;
 		case 'enter':
 		case 'setRoom':
+			if ($c.guest && (msg.type === 'setRoom' || !msg.id)) {
+				if (!GuestPolicy.isAllowedTitle(msg.title)) return $c.sendError(431);
+				msg.title = msg.title.trim();
+			}
 			if (!msg.title) stable = false;
 			if (!msg.limit) stable = false;
 			if (!msg.round) stable = false;
@@ -745,6 +748,18 @@ function processClientRequest($c, msg) {
 		*/
 		case 'test':
 			checkTailUser($c.id, $c.place, msg);
+			break;
+		case 'setMoremi':
+			// The master owns account settings. Never trust profile objects from clients.
+			if($c.guest || !$c.profile || typeof msg.enabled !== 'boolean') return;
+			MainDB.users.update([ '_id', $c.id ]).set([ 'useMoremi', msg.enabled ]).on(function(){
+				$c.useMoremi = msg.enabled;
+				$c.updateProfile({ useMoremi: msg.enabled });
+				$c.send('moremiSetting', { enabled: msg.enabled });
+			}, null, function(err){
+				JLog.warn('[Moremi] Failed to save user setting: ' + (err && err.message || err));
+				$c.send('moremiSetting', { error: 500 });
+			});
 			break;
 		case 'updateProfile':
 			if($c.guest || !$c.profile) return;

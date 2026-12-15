@@ -4,13 +4,15 @@
  */
 var Const = require('../../const');
 var Lizard = require('../../sub/lizard');
+var DB;
 var DIC;
 
-const ROBOT_START_DELAY = [1200, 800, 400, 200, 0];
-const ROBOT_TYPE_COEF = [1250, 750, 500, 250, 0];
-const ROBOT_THINK_COEF = [4, 2, 1, 0, 0];
+const ROBOT_START_DELAY = [850, 560, 300, 110, 20];
+const ROBOT_TYPE_COEF = [160, 105, 55, 15, 0];
+const ROBOT_THINK_COEF = [2, 1, 0.5, 0.1, 0];
 
 exports.init = function(_DB, _DIC){
+    DB = _DB;
     DIC = _DIC;
 };
 
@@ -106,6 +108,7 @@ exports.submit = function(client, text){
     var tv = (new Date()).getTime();
     var mgt = my.game.seq && my.game.seq[my.game.turn];
     var t, score, bonus = 0;
+    var wordSerial, submittedRound;
 
     if(!mgt) return;
     if(!mgt.robot){
@@ -132,6 +135,8 @@ exports.submit = function(client, text){
     }
 
     my.game.chain.push(text);
+    wordSerial = my.game.freeWordSerial = (my.game.freeWordSerial || 0) + 1;
+    submittedRound = my.game.round;
     my.game.roundTime -= t;
     client.game.score += score;
 
@@ -141,6 +146,7 @@ exports.submit = function(client, text){
         mean: "",
         theme: "",
         wc: "unknown",
+        freeWordSerial: wordSerial,
         score: score,
         bonus: bonus,
         baby: 0
@@ -149,8 +155,57 @@ exports.submit = function(client, text){
     if(my.game.mission === true){
         my.game.mission = getMission();
     }
+    // 아무거나(XBB)는 어떤 문자열이든 정답으로 인정한다.
+    // 뜻 조회는 별도의 비동기 요청으로 처리해 정답 판정과 다음 턴을 막지 않는다.
     setTimeout(my.turnNext, my.game.turnTime / 6);
+    if(!DB || !DB.kkutu || text.length > 256) return;
+    // XBB의 my.rule.lang은 'etc'이므로 DB.kkutu['etc']를 조회하면 안 된다.
+    // 영문 입력은 en 우선(없으면 ko), 나머지는 ko를 조회한다.
+    var firstLang = /^[A-Za-z]+$/.test(text) && DB.kkutu.en ? 'en' : 'ko';
+    function lookupWord(lang){
+        var collection = DB.kkutu[lang];
+        if(!collection) return;
+        try{
+            collection.findOne([ '_id', text ]).on(function(doc){
+                // English words prefer the English dictionary; if that entry
+                // has no useful meaning or category, also check the Korean DB.
+                var theme = doc && typeof doc.theme === 'string' ? doc.theme.trim() : '';
+                // Injeong words may have no theme until the optional IJG SQL is applied.
+                // The &2 flag means injeong; never change the DB value here.
+                if(doc && !theme && (Number(doc.flag || 0) & 2) === 2) theme = 'IJG';
+                var hasMeaning = !!(doc && hasRealMeaning(doc.mean));
+                if((!doc || (!hasMeaning && !theme)) && lang === 'en' && DB.kkutu.ko){
+                    return lookupWord('ko');
+                }
+                // Free mode accepts arbitrary input, but sends extra details
+                // for any dictionary word with a meaning OR a known theme.
+                if(!doc || (!hasMeaning && !theme)) return;
+                if(!my.game.chain || my.game.round !== submittedRound) return;
+                my.byMaster('freeWordInfo', {
+                    freeWordSerial: wordSerial,
+                    value: text,
+                    mean: hasMeaning ? doc.mean : '',
+                    theme: theme,
+                    wc: doc.type || 'unknown'
+                }, true);
+            });
+        }catch(e){
+            // 조회 장애로 게임 진행이 중단되어서는 안 된다.
+        }
+    }
+    lookupWord(firstLang);
 };
+
+function hasRealMeaning(mean){
+    if(typeof mean !== 'string') return false;
+    // DB에서 사용하던 빈 뜻 표기: ＂1＂ 및 ＂1＂［1］（1）.
+    var body = mean.replace(/＂[0-9]+＂/g, '')
+        .replace(/［[0-9]+］/g, '')
+        .replace(/（[0-9]+）/g, '')
+        .replace(/\s/g, '').trim();
+    return body.length > 0 && body !== '-' && body !== '없음' &&
+        body !== '뜻정보가없습니다';
+}
 
 exports.getScore = function(text, delay, ignoreMission){
     var my = this;
@@ -185,15 +240,61 @@ exports.readyRobot = function(robot){
         default: len = 12 + Math.floor(Math.random() * 9); break;
     }
 
+    // Free allows invented strings AND real injeong words. Alternate the two
+    // approaches randomly so the original nonsense-word AI remains available.
     var chars = [];
     for(var i=0; i<len; i++) chars.push(pool[Math.floor(Math.random() * pool.length)]);
     if(my.game.mission && chars.indexOf(my.game.mission) === -1){
         chars[Math.floor(Math.random() * chars.length)] = my.game.mission;
     }
-    var text = chars.join('');
-    delay += 300 * ROBOT_THINK_COEF[level] + text.length * ROBOT_TYPE_COEF[level];
-    if(robot._done) robot._done.push(text);
-    my.game.robotTimer = setTimeout(my.turnRobot, Math.max(100, delay), robot, text);
+    var invented = chars.join('');
+    var turnAt = my.game.turnAt;
+    var selected = false;
+    var fallbackTimer = null;
+
+    function finish(text){
+        if(selected) return;
+        selected = true;
+        if(fallbackTimer) clearTimeout(fallbackTimer);
+        // Ignore DB responses from a previous turn; never double-submit.
+        if(!my.game || my.game.late || my.game.turnAt !== turnAt ||
+            !my.game.seq || my.game.seq[my.game.turn] !== robot) return;
+        delay += 300 * ROBOT_THINK_COEF[level] + text.length * ROBOT_TYPE_COEF[level];
+        if(robot._done) robot._done.push(text);
+        my.game.robotTimer = setTimeout(my.turnRobot, Math.max(15, delay), robot, text);
+    }
+
+    if(Math.random() >= 0.5 || !DB || !DB.kkutu || !DB.kkutu.ko){
+        finish(invented);
+        return;
+    }
+
+    // The indexed _id range and small LIMIT avoid loading 800K+ dictionary
+    // entries or querying the entire injeong DB in every bot turn.
+    var start = String.fromCharCode(0xAC00 + Math.floor(Math.random() * 11172));
+    fallbackTimer = setTimeout(function(){ finish(invented); }, 240);
+    try{
+        DB.kkutu.ko.find([ '_id', { $gte: start } ], [ 'type', 'INJEONG' ])
+            .sort([ '_id', 1 ]).limit(40).on(function(rows){
+                if(selected) return;
+                if(!Array.isArray(rows)) return finish(invented);
+                var candidates = rows.filter(function(doc){
+                    return doc && typeof doc._id === 'string' &&
+                        doc._id.length >= 2 && doc._id.length <= 100 &&
+                        !/[\uD800-\uDFFF]/.test(doc._id);
+                });
+                if(!candidates.length) return finish(invented);
+                if(my.game.mission){
+                    var missionMatches = candidates.filter(function(doc){
+                        return doc._id.indexOf(my.game.mission) !== -1;
+                    });
+                    if(missionMatches.length) candidates = missionMatches;
+                }
+                finish(candidates[Math.floor(Math.random() * candidates.length)]._id);
+            });
+    }catch(e){
+        finish(invented);
+    }
 };
 
 function getMission(){

@@ -1,0 +1,248 @@
+/* P1.1.2 KKuTu3 display motion v5: original long-word glyph timing, safe flights, fixed timer. Visual-only incremental replacement.
+   Game timers, sound, answer handling and websocket logic remain unchanged. */
+/* The original 50ms padding jump is replaced by a refresh-rate-aware
+   transform. It does not cause document reflow on every animation frame. */
+#Middle.p112-long-shake-active {
+    transform: translate3d(0, var(--p112-long-shake-y, 0px), 0);
+    will-change: transform;
+}
+
+.jjoriping.p112-k3-word-motion:not(.cw) {
+    position: relative;
+    isolation: isolate;
+    z-index: 2;
+}
+/* Jjoriping eyes/nose must remain ABOVE any expanded word panel. */
+.jjoriping.p112-k3-word-motion:not(.cw) > .jjoObj {
+    position: relative;
+    z-index: 6;
+    pointer-events: none;
+}
+.jjoriping.p112-k3-word-motion:not(.cw) > .jjoDisplayBar {
+    position: relative;
+    z-index: 1;
+    overflow: visible;
+    /* Grow only when a newly displayed glyph WRAPS to the next line.
+       The yellow time bars do not increase in thickness. */
+    height: var(--p112-k3-bar-height, 80px) !important;
+    transition: height var(--p112-k3-expand-duration, 220ms) cubic-bezier(.22,.75,.2,1) !important;
+    /* Anchor timer graphs independently of short/long glyph layout. */
+    /* board never translates, scales or shakes */
+    transform: none !important;
+}
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display {
+    box-sizing: content-box;
+    min-height: 23px;
+    /* The dark slot itself extends smoothly, one line at a time. */
+    height: var(--p112-k3-ink-height, 23px) !important;
+    max-height: none;
+    transition: height var(--p112-k3-expand-duration, 220ms) cubic-bezier(.22,.75,.2,1) !important;
+    background-color: rgba(0,0,0,.7);
+    z-index: 2;
+    width: calc(100% - 10px);
+    line-height: 1.26;
+    text-align: center !important;
+    word-break: break-all;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+    overflow: visible;
+    text-overflow: clip !important;
+    position: relative;
+    /* scaling never applies to the display container itself */
+    transform: none !important;
+}
+/* A turn change restores BOTH parts of the surface in the same frame. */
+.jjoriping.p112-k3-word-motion.p112-k3-instant-reset:not(.cw) > .jjoDisplayBar,
+.jjoriping.p112-k3-word-motion.p112-k3-instant-reset:not(.cw) .jjo-display {
+    transition: none !important;
+}
+/* Timer bars are anchored to the base of the expanding surface, not
+   pushed by text layout or accidentally left at the original position. */
+.jjoriping.p112-k3-word-motion:not(.cw) > .jjoDisplayBar > .graph {
+    z-index: 4;
+}
+/* The original BEAT display uses individual divs; avoid the original floating
+   letter's margin-left and its changing font size reflowing the panel. */
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-word-beat {
+    display: flex;
+    flex-flow: row wrap;
+    align-content: center;
+    justify-content: center;
+    align-items: center;
+    direction: ltr;
+    overflow: hidden;
+    /* The original glyph area is 23px tall; 35px caused the timer to drop. */
+    height: var(--p112-k3-ink-height, 23px) !important;
+    min-height: 23px !important;
+    max-height: none !important;
+    overflow: visible;
+}
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-word-beat.p112-k3-reverse {
+    direction: rtl;
+}
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-word-beat > .display-text {
+    box-sizing: border-box;
+    display: block;
+    float: none !important;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 23px;
+    line-height: 23px;
+    text-align: center;
+    margin: 0 !important;
+    transform-origin: 50% 62%;
+    backface-visibility: hidden;
+}
+/* Keep the short-word per-glyph pop; restore legacy long-word appearance. */
+.jjoriping.p112-k3-word-motion:not(.cw) .display-text.p112-k3-beat-enter {
+    animation: p112K3Glyph 270ms cubic-bezier(.17,.85,.28,1.12) both;
+    transform-origin: 50% 65%;
+    backface-visibility: hidden;
+}
+@keyframes p112K3Glyph {
+    0% { opacity: .12; transform: translate3d(0,-11px,0) scale(.60,1.28); }
+    52% { opacity: 1; transform: translate3d(0,2px,0) scale(1.18,.88); }
+    77% { transform: translate3d(0,-2px,0) scale(.96,1.04); }
+    100% { opacity: 1; transform: none; }
+}
+/* Hide only glyph ink during flight, not the board or mouth mask. */
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-consuming,
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-consuming > .display-text,
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-consuming label,
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-consuming span {
+    color: transparent !important;
+    text-shadow: none !important;
+}
+/* Timer graphs cannot be pushed down by display text (short or long). */
+.jjoriping.p112-k3-word-motion:not(.cw) > .jjoDisplayBar > .graph {
+    position: absolute !important;
+    left: 5px;
+    float: none !important;
+    margin: 0 !important;
+}
+.jjoriping.p112-k3-word-motion:not(.cw) > .jjoDisplayBar > .jjo-turn-time {
+    bottom: 26px;
+}
+.jjoriping.p112-k3-word-motion:not(.cw) > .jjoDisplayBar > .jjo-round-time {
+    bottom: 5px;
+}
+/* Board-mouth effect appears ONLY during intake. This circle never pushes layout. */
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.p112-k3-mouth-open::after {
+    content: '';
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    width: 35px;
+    height: 15px;
+    left: calc(50% - 17px);
+    bottom: 3px;
+    border-radius: 60%;
+    background: radial-gradient(ellipse, rgba(5,5,5,.93), rgba(5,5,5,.35) 58%, transparent 77%);
+    animation: p112K3Mouth 360ms ease-out both;
+    z-index: 2;
+}
+@keyframes p112K3Mouth {
+    0% { opacity: 0; transform: scale(.12,.3); }
+    42% { opacity: 1; transform: scale(1.3,1.3); }
+    88% { opacity: .95; transform: scale(.52,.46); }
+    100% { opacity: 0; transform: scale(.12,.15); }
+}
+.p112-k3-flight-ghost {
+    position: fixed !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    pointer-events: none !important;
+    color: #fff !important;
+    font-weight: 800 !important;
+    font-size: 21px;
+    line-height: 1.22 !important;
+    letter-spacing: -.3px;
+    text-align: center !important;
+    text-shadow: 0 2px 3px #150d04, 0 1px 9px #150d04;
+    white-space: normal !important;
+    word-break: break-all;
+    overflow: hidden !important;
+    border-radius: 7px;
+    background: rgba(12, 9, 7, .16);
+    will-change: transform, opacity;
+    z-index: 999;
+}
+/* Meaning is revealed after the word reaches the existing history location. */
+.GameBox .history-item.p112-k3-history-pending { opacity: 0 !important; }
+.GameBox .history-item.p112-k3-history-arrived {
+    opacity: 1;
+    animation: p112K3HistoryArrive 250ms ease-out both;
+}
+.GameBox .history-item.p112-k3-history-arrived .history-mean {
+    animation: p112K3MeaningReveal 380ms ease-out both;
+}
+@keyframes p112K3HistoryArrive {
+    0% { opacity: 0; transform: translate3d(12px,0,0) scale(.86); }
+    75% { opacity: 1; transform: translate3d(-2px,0,0) scale(1.03); }
+    100% { opacity: 1; transform: none; }
+}
+@keyframes p112K3MeaningReveal {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+}
+/* The project's custom effects also run when Windows requests reduced motion. */
+
+/* P1.1.2b: old history tooltips were clipped by .history-holder overflow. */
+.GameBox .history-item > .expl { display: none !important; }
+.GameBox .history-item { cursor: help; }
+.p112-history-details[hidden] { display: none !important; }
+.p112-history-details {
+    position: fixed !important;
+    box-sizing: border-box;
+    z-index: 2147483000 !important;
+    width: max-content;
+    min-width: 190px;
+    max-width: min(440px, calc(100vw - 18px));
+    max-height: min(560px, calc(100vh - 18px));
+    overflow-y: auto;
+    padding: 12px 14px;
+    color: #f5f5f5;
+    background: rgba(24,23,22,.97);
+    border: 1px solid rgba(242,199,86,.8);
+    border-radius: 8px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.5);
+    text-align: left;
+    font: 13px/1.55 sans-serif;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+.p112-history-details-word {
+    color: #ffe37d;
+    font-size: 15px;
+    font-weight: 700;
+    padding-bottom: 6px;
+    margin-bottom: 7px;
+    border-bottom: 1px solid rgba(255,255,255,.2);
+}
+.p112-history-details-mean, .p112-history-details .word {
+    color: #f2f2f2;
+    white-space: normal;
+    display: block !important;
+    float: none !important;
+    max-width: 100%;
+    font-size: 13px;
+}
+.p112-history-details .word label,
+.p112-history-details .word-m1,
+.p112-history-details .word-m2,
+.p112-history-details .word-m3,
+.p112-history-details .word-m3-body {
+    display: inline !important;
+    float: none !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    color: inherit;
+}
+.p112-history-details .word-m1 { display: block !important; margin: 4px 0; }
+.p112-history-details .word-theme { color: #9ed9ff !important; margin-right: 4px; }
+@media(max-width: 600px){
+ .p112-history-details { max-width: calc(100vw - 16px); font-size: 12px; }
+}

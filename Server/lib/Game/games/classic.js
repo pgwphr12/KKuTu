@@ -17,15 +17,17 @@
  */
 
 var Const = require('../../const');
+var StackKill = require('./stack-kill');
 var Lizard = require('../../sub/lizard');
 var DB;
 var DIC;
 
-const ROBOT_START_DELAY = [ 1200, 800, 400, 200, 0 ];
-const ROBOT_TYPE_COEF = [ 1250, 750, 500, 250, 0 ];
-const ROBOT_THINK_COEF = [ 4, 2, 1, 0, 0 ];
-const ROBOT_HIT_LIMIT = [ 8, 4, 2, 1, 0 ];
-const ROBOT_LENGTH_LIMIT = [ 3, 4, 9, 99, 99 ];
+// ë´‡ì€ DBì— ê°€ëŠ¥í•œ ë‹¨ì–´ê°€ ìˆìœ¼ë©´ ì¸ê¸°ë„(hit)ì™€ ê´€ê³„ì—†ì´ ë‹µí•œë‹¤.
+// ê°€ì¥ ë†’ì€ ë‹¨ê³„(4)ëŠ” ì¡°íšŒëœ ê¸´ ë‹¨ì–´ì™€ ê¸´ í•œë°© ë‹¨ì–´ë¥¼ ìš°ì„ í•œë‹¤.
+const ROBOT_START_DELAY = [ 850, 560, 300, 110, 20 ];
+const ROBOT_TYPE_COEF = [ 160, 105, 55, 15, 0 ];
+const ROBOT_LENGTH_LIMIT = [ 4, 6, 11, 28, Infinity ];
+const ROBOT_RETRY_LIMIT = 24;
 const RIEUL_TO_NIEUN = [4449, 4450, 4457, 4460, 4462, 4467];
 const RIEUL_TO_IEUNG = [4451, 4455, 4456, 4461, 4466, 4469];
 const NIEUN_TO_IEUNG = [4455, 4461, 4466, 4469];
@@ -100,7 +102,7 @@ exports.getTitle = function(){
 		var i, list = [];
 		var len;
 		
-		/* ºÎÇÏ°¡ ³Ê¹« °É¸°´Ù¸é ÁÖ¼®À» Ç®ÀÚ.
+		/* ï¿½ï¿½ï¿½Ï°ï¿½ ï¿½Ê¹ï¿½ ï¿½É¸ï¿½ï¿½Ù¸ï¿½ ï¿½Ö¼ï¿½ï¿½ï¿½ Ç®ï¿½ï¿½.
 		R.go(true);
 		return R;
 		*/
@@ -176,6 +178,7 @@ exports.turnStart = function(force){
 	my.game.turnTimer = setTimeout(my.turnEnd, Math.min(my.game.roundTime, my.game.turnTime + 100));
 	if(si = my.game.seq[my.game.turn]) if(si.robot){
 		si._done = [];
+		si._robotGaveUp = false;
 		my.readyRobot(si);
 	}
 };
@@ -204,12 +207,12 @@ exports.turnEnd = function(){
 		}, true);
 		my.game._rrt = setTimeout(my.roundReady, 3000);
 	}else{
-		getAuto.call(my, my.game.char, my.game.subChar, 0).then(function(w){
+		getAuto.call(my, my.game.char, my.game.subChar, 3).then(function(words){
 			my.byMaster('turnEnd', {
 				ok: false,
 				target: target ? target.id : null,
 				score: score,
-				hint: w
+				hints: (words || []).map(function(w){ return w && w._id; }).filter(Boolean).slice(0, 9)
 			}, true);
 			my.game._rrt = setTimeout(my.roundReady, 3000);
 		});
@@ -220,6 +223,8 @@ exports.submit = function(client, text){
 	var score, l, t;
 	var my = this;
 	var tv = (new Date()).getTime();
+	var submittedGame = my.game, submittedChain = my.game.chain, submittedAt = my.game.turnAt, submittedTurn = my.game.turn;
+	function currentSubmission(){return my.game === submittedGame && my.game.chain === submittedChain && !my.game.late && my.game.turnAt === submittedAt && my.game.turn === submittedTurn;}
 	var mgt = my.game.seq[my.game.turn];
 	
 	if(!mgt) return;
@@ -234,6 +239,7 @@ exports.submit = function(client, text){
 	l = my.rule.lang;
 	my.game.loading = true;
 	function onDB($doc){
+		if(my.opts.stackkill && !currentSubmission()) return;
 		if(!my.game.chain) return;
 		var preChar = getChar.call(my, text);
 		var preSubChar = getSubChar.call(my, preChar);
@@ -275,9 +281,26 @@ exports.submit = function(client, text){
 					DB.kkutu[l].update([ '_id', text ]).set([ 'hit', $doc.hit + 1 ]).on();
 				}
 			}
+            if(my.opts.stackkill){
+                // The current word itself is unavailable to the next player, even on move one.
+                var query = StackKill.query(my, preChar, preSubChar, text, Const);
+                if(!query) return denied(483);
+                var finished = false;
+                var checkTimer = setTimeout(function(){finish(null, true);}, 4000);
+                function finish(words, failed){
+                    if(finished) return;finished = true;clearTimeout(checkTimer);
+                    if(!currentSubmission()) return;
+                    if(failed) denied(486);
+                    else if(words && words.length) approved();else denied(487);
+                }
+                DB.kkutu[l].find.apply(DB.kkutu[l], query).limit(1).on(function(words){
+                    finish(words, false);
+                }, null, function(){finish(null, true);});
+                return;
+            }
 			if(my.opts.unknown){
 				if(my.opts.manner){
-					var validNext = (l == "ko") ? /^[°¡-ÆR¤¡-¤¾¤¿-¤Ó0-9]+$/.test(preChar) : /^[a-zA-Z0-9]+$/.test(preChar);
+					var validNext = (l == "ko") ? /^[ï¿½ï¿½-ï¿½Rï¿½ï¿½-ï¿½ï¿½ï¿½ï¿½-ï¿½ï¿½0-9]+$/.test(preChar) : /^[a-zA-Z0-9]+$/.test(preChar);
 					if(!validNext) return denied(403);
 				}
 				approved();
@@ -286,9 +309,9 @@ exports.submit = function(client, text){
 				else{
 					my.game.loading = false;
 					client.publish('turnError', { code: firstMove ? 402 : 403, value: text }, true);
-					if(client.robot){
-						my.readyRobot(client);
-					}
+					if(client.robot) setTimeout(function(){
+						if(!my.game.late) my.readyRobot(client);
+					}, 25);
 				}
 			});
 			else approved();
@@ -296,15 +319,15 @@ exports.submit = function(client, text){
 		function denied(code){
 			my.game.loading = false;
 			client.publish('turnError', { code: code || 404, value: text }, true);
-			if(client.robot && my.opts.unknown){
-				setTimeout(function(){ if(!my.game.late) my.readyRobot(client); }, 250);
+			if(client.robot){
+				setTimeout(function(){ if(!my.game.late) my.readyRobot(client); }, 25);
 			}
 		}
 		if(my.opts.unknown){
 			if($doc) denied(410);
 			else if(text.slice(-1) == '/') denied(404);
 			else{
-				$doc = { mean: "¾ğ³ë¿î ¿öµå", theme: "", type: "unknown", hit: 0, baby: 0, flag: 0 };
+				$doc = { mean: "ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½", theme: "", type: "unknown", hit: 0, baby: 0, flag: 0 };
 				preApproved();
 			}
 		}else if($doc){
@@ -357,105 +380,117 @@ exports.getScore = function(text, delay, ignoreMission){
 };
 exports.readyRobot = function(robot){
 	var my = this;
-	var level = robot.level;
-	var delay = ROBOT_START_DELAY[level];
-	var ended = {};
-	var w, text, i;
-	var lmax;
+	var level = Math.max(0, Math.min(4, Number(robot.level) || 0));
+	var turnAt = my.game.turnAt;
+	var turn = my.game.turn;
+	var originalChar = my.game.char;
 	var gameType = Const.GAME_TYPE[my.mode];
-	var isRev = gameType == "KAP";
+	var reverse = gameType == 'KAP';
+	var done = robot._done || (robot._done = []);
+	var prefix = my.game.char;
 
-	// ¾ğ³ë¿î ¿öµå¿¡¼­´Â »çÀü¿¡ ÀÖ´Â ´Ü¾î¸¦ °í¸£¸é ¹«Á¶°Ç ½ÇÆĞÇÏ¹Ç·Î º¿µµ ÀÓÀÇ ¹®ÀÚ¿­À» ¸¸µç´Ù.
-	// ¿ì¿¬È÷ DB¿¡ Á¸ÀçÇÏ´Â ¹®ÀÚ¿­ÀÌ¸é submit()ÀÇ 410 Ã³¸® ÈÄ ÀÚµ¿À¸·Î ´Ù½Ã »ı¼ºÇÑ´Ù.
+	function active(){
+		return my.game && my.game.chain && !my.game.late &&
+			my.game.turnAt === turnAt && my.game.turn === turn &&
+			my.game.char === originalChar && my.game.seq[turn] === robot;
+	}
+	function send(text){
+		if(!active() || done.includes(text)) return;
+		done.push(text);
+		var delay = ROBOT_START_DELAY[level] + text.length * ROBOT_TYPE_COEF[level];
+		// ë†’ì€ ë‚œì´ë„ëŠ” í„´ ì œí•œë³´ë‹¤ ë¹¨ë¦¬ ì œì¶œí•œë‹¤. DB ê²€ìƒ‰ ì‹œê°„ì€ ë³„ë„ë‹¤.
+		delay = Math.min(delay, Math.max(15, my.game.turnTime - (Date.now() - turnAt) - 150));
+		clearTimeout(my.game.robotTimer);
+		my.game.robotTimer = setTimeout(function(){
+			if(active()) my.turnRobot(robot, text);
+		}, delay);
+	}
+	function giveUp(){
+		if(robot._robotGaveUp || !active()) return;
+		robot._robotGaveUp = true;
+		send(reverse ? `T.T ...${prefix}` : `${prefix}... T.T`);
+	}
+	if(!active()) return;
+	if(done.length >= ROBOT_RETRY_LIMIT) return giveUp();
+
+	// 'ì•„ë¬´ê±°ë‚˜' ëª¨ë“œëŠ” DBì— ì—†ëŠ” ë‹¨ì–´ë¥¼ ì‚¬ìš©í•´ì•¼ ì •ìƒì´ë‹¤.
 	if(my.opts.unknown){
-		var extraLen;
-		if(gameType == "KKT") extraLen = Math.max(1, (my.game.wordLength || 3) - 1);
-		else if(gameType == "EKT") extraLen = Math.max(1, Math.min(16, level * 2 + 1));
-		else extraLen = Math.max(1, Math.min(16, level * 2 + 1));
-
-		var gen = "";
-		for(i=0; i<extraLen; i++){
-			if(my.game.mission && i == 0) gen += my.game.mission;
-			else if(my.rule.lang == "ko") gen += String.fromCharCode(0xAC00 + Math.floor(Math.random() * 11172));
-			else gen += String.fromCharCode(97 + Math.floor(Math.random() * 26));
+		var length = gameType == 'KKT' ? Math.max(1, (my.game.wordLength || 3) - 1) :
+			[ 2, 4, 7, 12, 20 ][level];
+		var generated = '';
+		for(var i=0; i<length; i++){
+			if(my.game.mission && i === 0) generated += my.game.mission;
+			else if(my.rule.lang == 'ko') generated += String.fromCharCode(0xAC00 + Math.floor(Math.random() * 11172));
+			else generated += String.fromCharCode(97 + Math.floor(Math.random() * 26));
 		}
-		if(isRev) text = gen + my.game.char;
-		else text = my.game.char + gen;
-		delay += 400;
-		after();
+		send(reverse ? generated + prefix : prefix + generated);
 		return;
 	}
-	
+
 	getAuto.call(my, my.game.char, my.game.subChar, 2).then(function(list){
-		if(list.length){
-			list.sort(function(a, b){ return b.hit - a.hit; });
-			if(ROBOT_HIT_LIMIT[level] > list[0].hit) denied();
-			else{
-				if(level >= 3 && !robot._done.length){
-					if(Math.random() < 0.5) list.sort(function(a, b){ return b._id.length - a._id.length; });
-					if(list[0]._id.length < 8 && my.game.turnTime >= 2300){
-						for(i in list){
-							w = list[i]._id.charAt(isRev ? 0 : (list[i]._id.length - 1));
-							if(!ended.hasOwnProperty(w)) ended[w] = [];
-							ended[w].push(list[i]);
-						}
-						getWishList(Object.keys(ended)).then(function(key){
-							var v = ended[key];
-							
-							if(!v) denied();
-							else pickList(v);
-						});
-					}else{
-						pickList(list);
-					}
-				}else pickList(list);
+		if(!active()) return;
+		list = (list || []).filter(function(w){
+			return w && typeof w._id === 'string' &&
+				!done.includes(w._id) && !my.game.chain.includes(w._id);
+		});
+		if(!list.length) return giveUp();
+		list.sort(function(a, b){
+			return b._id.length - a._id.length || (b.hit || 0) - (a.hit || 0);
+		});
+
+		if(level === 4 && (gameType !== 'KKT' || !my.opts.sami)){
+			// í•œë°©: DBì™€ í˜„ì¬ ì˜µì…˜ ê¸°ì¤€ìœ¼ë¡œ ë‹¤ìŒ ê¸€ìë¥¼ ì´ì–´ê°ˆ ë‹¨ì–´ê°€ ì—†ìŒ.
+			// ì¢…ì„±/ë‘ìŒ ë²•ì¹™, ì—­ëë§ì‡ê¸°, ì˜ì–´ 3ê¸€ì ì—°ê²°ë„ getChar/getSubCharì— ìœ„ì„.
+			// ê°™ì€ ë‹¤ìŒ ê¸€ìëŠ” í•œ ë²ˆë§Œ ê²€ì‚¬í•˜ë©°, ì—¬ëŸ¬ ì¿¼ë¦¬ë¥¼ ë¬´ì œí•œìœ¼ë¡œ ë§Œë“¤ì§€ ì•ŠëŠ”ë‹¤.
+			var checks = [], used = Object.create(null);
+			for(var i=0; i<list.length && checks.length<18; i++){
+				var word = list[i]._id;
+				var ch = getChar.call(my, word);
+				if(!ch || used[ch]) continue;
+				used[ch] = true;
+				checks.push({word:word, char:ch});
 			}
-		}else denied();
+			if(!checks.length) return send(list[0]._id);
+			var pending = checks.length, knockout = [], playable = [];
+			var completed = false;
+			function finish(){
+				if(completed || !active()) return;
+				completed = true;
+				knockout.sort(function(a, b){ return b.length - a.length; });
+				playable.sort(function(a, b){ return b.length - a.length; });
+				var allowedKnockout = !my.opts.manner && my.game.chain.length > 0;
+				send(allowedKnockout && knockout.length ? knockout[0] : (playable[0] || list[0]._id));
+			}
+			// DB ì‘ë‹µì´ ëŠë ¤ë„ ìµœê³  ë‚œì´ë„ê°€ ë¬´í•œ ëŒ€ê¸°í•˜ì§€ ì•ŠëŠ”ë‹¤.
+			var checkTimer = setTimeout(finish, 220);
+			checks.forEach(function(check){
+				getAuto.call(my, check.char, getSubChar.call(my, check.char), 1, check.word).then(function(exists){
+					if(!active() || completed) return;
+					if(!exists) knockout.push(check.word);
+					else playable.push(check.word);
+					if(!--pending){
+						clearTimeout(checkTimer);
+						finish();
+					}
+				});
+			});
+			return;
+		}
+
+		// ë‹¤ë¥¸ ë‚œì´ë„ëŠ” ëŒ€ëµì ì¸ ê¸¸ì´/ë¹ˆë„ ì„ í˜¸ë¡œ ë‹¨ê³„ë³„ ë°¸ëŸ°ìŠ¤ë¥¼ ìœ ì§€.
+		var fitting = list.filter(function(w){ return w._id.length <= ROBOT_LENGTH_LIMIT[level]; });
+		if(!fitting.length) fitting = list; // ì ë‹¹í•œ ê¸¸ì´ì˜ ë‹µì´ ì—†ì–´ë„ í¬ê¸°í•˜ì§€ ì•ŠëŠ”ë‹¤.
+		var selected;
+		if(level === 4) selected = fitting[0];
+		else if(level === 3) selected = fitting[Math.floor(Math.random() * Math.min(4, fitting.length))];
+		else if(level === 2) selected = fitting[Math.floor(Math.random() * Math.min(12, fitting.length))];
+		else{
+			// ì´ˆê¸‰ì€ ë„ˆë¬´ ì–´ë ¤ìš´ ë‹¨ì–´ë³´ë‹¤ ì‚¬ëŒë“¤ì´ ìì£¼ ì“°ëŠ” ë‹¨ì–´ë¥¼ ì„ íƒ.
+			fitting.sort(function(a,b){return (b.hit || 0) - (a.hit || 0);});
+			selected = fitting[Math.floor(Math.random() * Math.min(level ? 12 : 20, fitting.length))];
+		}
+		send(selected._id);
 	});
-	function denied(){
-		text = isRev ? `T.T ...${my.game.char}` : `${my.game.char}... T.T`;
-		after();
-	}
-	function pickList(list){
-		if(list) do{
-			if(!(w = list.shift())) break;
-		}while(w._id.length > ROBOT_LENGTH_LIMIT[level] || robot._done.includes(w._id));
-		if(w){
-			text = w._id;
-			delay += 500 * ROBOT_THINK_COEF[level] * Math.random() / Math.log(1.1 + w.hit);
-			after();
-		}else denied();
-	}
-	function after(){
-		delay += text.length * ROBOT_TYPE_COEF[level];
-		robot._done.push(text);
-		setTimeout(my.turnRobot, delay, robot, text);
-	}
-	function getWishList(list){
-		var R = new Lizard.Tail();
-		var wz = [];
-		var res;
-		
-		for(i in list) wz.push(getWish(list[i]));
-		Lizard.all(wz).then(function($res){
-			if(!my.game.chain) return;
-			$res.sort(function(a, b){ return a.length - b.length; });
-			
-			if(my.opts.manner || !my.game.chain.length){
-				while(res = $res.shift()) if(res.length) break;
-			}else res = $res.shift();
-			R.go(res ? res.char : null);
-		});
-		return R;
-	}
-	function getWish(char){
-		var R = new Lizard.Tail();
-		
-		DB.kkutu[my.rule.lang].find([ '_id', new RegExp(isRev ? `.${char}$` : `^${char}.`) ]).limit(10).on(function($res){
-			R.go({ char: char, length: $res.length });
-		});
-		return R;
-	}
 };
 function getMission(l){
 	var arr = (l == "ko") ? Const.MISSION_ko : Const.MISSION_en;
@@ -463,11 +498,11 @@ function getMission(l){
 	if(!arr) return "-";
 	return arr[Math.floor(Math.random() * arr.length)];
 }
-function getAuto(char, subc, type){
+function getAuto(char, subc, type, excludeWord){
 	/* type
-		0 ¹«ÀÛÀ§ ´Ü¾î ÇÏ³ª
-		1 Á¸Àç ¿©ºÎ
-		2 ´Ü¾î ¸ñ·Ï
+		0 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½Ü¾ï¿½ ï¿½Ï³ï¿½
+		1 ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½ï¿½ï¿½
+		2 ï¿½Ü¾ï¿½ ï¿½ï¿½ï¿½
 	*/
 	var my = this;
 	var R = new Lizard.Tail();
@@ -498,9 +533,9 @@ function getAuto(char, subc, type){
 	if(!char){
 		console.log(`Undefined char detected! key=${key} type=${type} adc=${adc}`);
 	}
-	MAN.findOne([ '_id', char || "¡Ú" ]).on(function($mn){
-		if($mn && bool){
-			if($mn[key] === null) produce();
+	MAN.findOne([ '_id', char || "ï¿½ï¿½" ]).on(function($mn){
+		if($mn && bool && (!my.game.chain || !my.game.chain.length)){
+			if($mn[key] == null) produce();
 			else R.go($mn[key]);
 		}else{
 			produce();
@@ -536,11 +571,29 @@ function getAuto(char, subc, type){
 					R.go($md);
 				};
 				break;
+			case 3: // Timed-out turn: up to nine valid hints.
+				aft = function($md){
+					R.go($md.filter(function(w){
+                    return w && typeof w._id === 'string' && Array.from(w._id).length <= 10;
+                }).slice(0, 9));
+				};
+				break;
 		}
-		DB.kkutu[my.rule.lang].find.apply(this, aqs).limit(bool ? 1 : 123).on(function($md){
-			forManner($md);
-			if(my.game.chain) aft($md.filter(function(item){ return !my.game.chain.includes(item); }));
-			else aft($md);
+		var exclusions = my.game.chain ? my.game.chain.slice() : [];
+		if(excludeWord) exclusions.push(excludeWord);
+		if(exclusions.length) aqs.push([ '_id', { '$nin': exclusions } ]);
+		var search = DB.kkutu[my.rule.lang].find.apply(this, aqs);
+		if(type == 3) search.sort([ 'hit', -1 ]);
+		if(type == 2){
+			var current = my.game.seq && my.game.seq[my.game.turn];
+			var robotLevel = current && current.robot ? Math.max(0, Math.min(4, Number(current.level) || 0)) : 0;
+			// 3~4ë‹¨ê³„ëŠ” DBì—ì„œ ê¸´ ë‹¨ì–´ë¥¼ ì§ì ‘ ìš°ì„  ì¡°íšŒí•œë‹¤.
+			if(robotLevel >= 3) search.sort([ 'length(_id)', -1 ]);
+			else search.sort([ 'hit', -1 ]);
+		}
+		search.limit(bool ? 1 : (type == 3 ? 256 : (type == 2 ? 400 : 123))).on(function($md){
+			if(!my.game.chain || !my.game.chain.length) forManner($md);
+			aft($md);
 		});
 		function forManner(list){
 			lst = list;
@@ -598,12 +651,12 @@ function getSubChar(char){
 			ca = [ Math.floor(k/28/21), Math.floor(k/28)%21, k%28 ];
 			cb = [ ca[0] + 0x1100, ca[1] + 0x1161, ca[2] + 0x11A7 ];
 			cc = false;
-			if(cb[0] == 4357){ // ¤©¿¡¼­ ¤¤, ¤·
+			if(cb[0] == 4357){ // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½, ï¿½ï¿½
 				cc = true;
 				if(RIEUL_TO_NIEUN.includes(cb[1])) cb[0] = 4354;
 				else if(RIEUL_TO_IEUNG.includes(cb[1])) cb[0] = 4363;
 				else cc = false;
-			}else if(cb[0] == 4354){ // ¤¤¿¡¼­ ¤·
+			}else if(cb[0] == 4354){ // ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ ï¿½ï¿½
 				if(NIEUN_TO_IEUNG.indexOf(cb[1]) != -1){
 					cb[0] = 4363;
 					cc = true;

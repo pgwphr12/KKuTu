@@ -1,0 +1,15 @@
+/* P1.1.2 — high refresh rate visual update hints.
+ * The progress bars are updated directly on every animation frame.
+ * Avoid CSS width transitions: they introduce visual lag into gameplay timing.
+ */
+.jjo-turn-time .graph-bar,
+.jjo-round-time .graph-bar{
+    will-change: width;
+}
+/* Compositor-friendly popups and feedback effects. */
+.deltaScore, #Yell, #Intro, .dialog-front{
+    backface-visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce){
+    .kkutu-menu button{ transition: none !important; }
+}

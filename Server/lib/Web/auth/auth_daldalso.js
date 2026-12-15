@@ -2,7 +2,7 @@ const config = require('../../sub/auth.json');
 
 module.exports.config = {
     strategy: require('passport-daldalso').Strategy,
-    color: '#0F132F',
+    color: '#0B308E',
     fontColor: '#FFFFFF',
     vendor: 'daldalso',
     displayName: 'withDaldalso'

@@ -21,10 +21,9 @@ var Lizard = require('../../sub/lizard');
 var DB;
 var DIC;
 
-const ROBOT_START_DELAY = [ 1200, 800, 400, 200, 0 ];
-const ROBOT_TYPE_COEF = [ 1250, 750, 500, 250, 0 ];
-const ROBOT_THINK_COEF = [ 4, 2, 1, 0, 0 ];
-const ROBOT_HIT_LIMIT = [ 8, 4, 2, 1, 0 ];
+const ROBOT_START_DELAY = [ 850, 560, 300, 110, 20 ];
+const ROBOT_TYPE_COEF = [ 160, 105, 55, 15, 0 ];
+const ROBOT_LENGTH_LIMIT = [ 4, 6, 11, 28, Infinity ];
 // ㄱ, ㄴ, ㄷ, ㅁ, ㅂ, ㅅ, ㅇ, ㅈ, ㅊ, ㅌ, ㅍ, ㅎ
 const HUNMIN_LIST = [ 4352, 4354, 4355, 4358, 4359, 4361, 4363, 4364, 4366, 4368, 4369, 4370 ];
 
@@ -86,6 +85,8 @@ exports.turnStart = function(force){
 	}, true);
 	my.game.turnTimer = setTimeout(my.turnEnd, Math.min(my.game.roundTime, my.game.turnTime + 100));
 	if(si = my.game.seq[my.game.turn]) if(si.robot){
+		si._done = [];
+		si._robotGaveUp = false;
 		my.readyRobot(si);
 	}
 };
@@ -105,12 +106,12 @@ exports.turnEnd = function(){
 		score = Const.getPenalty(my.game.chain, target.game.score);
 		target.game.score += score;
 	}
-	getAuto.call(my, my.game.theme, 0).then(function(w){
+	getAuto.call(my, my.game.theme, 3).then(function(words){
 		my.byMaster('turnEnd', {
 			ok: false,
 			target: target ? target.id : null,
 			score: score,
-			hint: w
+			hints: (words || []).map(function(w){ return w && w._id; }).filter(Boolean).slice(0, 9)
 		}, true);
 		my.game._rrt = setTimeout(my.roundReady, 3000);
 	});
@@ -161,6 +162,9 @@ exports.submit = function(client, text, data){
 				function denied(code){
 					my.game.loading = false;
 					client.publish('turnError', { code: code || 404, value: text }, true);
+				if(client.robot) setTimeout(function(){
+					if(!my.game.late) my.readyRobot(client);
+				}, 25);
 				}
 				if($doc){
 					if(!my.opts.injeong && ($doc.flag & Const.KOR_FLAG.INJEONG)) denied();
@@ -193,36 +197,49 @@ exports.getScore = function(text, delay, ignoreMission){
 };
 exports.readyRobot = function(robot){
 	var my = this;
-	var level = robot.level;
-	var delay = ROBOT_START_DELAY[level];
-	var w, text;
-	
+	var level = Math.max(0, Math.min(4, Number(robot.level) || 0));
+	var turnAt = my.game.turnAt;
+	var turn = my.game.turn;
+	var theme = my.game.theme;
+	var done = robot._done || (robot._done = []);
+	function active(){
+		return my.game && my.game.chain && !my.game.late &&
+			my.game.turnAt === turnAt && my.game.turn === turn &&
+			my.game.theme === theme && my.game.seq[turn] === robot;
+	}
+	function send(text){
+		if(!active() || done.includes(text)) return;
+		if(text.indexOf('T.T') !== -1) robot._robotGaveUp = true;
+		done.push(text);
+		var delay = ROBOT_START_DELAY[level] + text.length * ROBOT_TYPE_COEF[level];
+		delay = Math.min(delay, Math.max(15, my.game.turnTime - (Date.now() - turnAt) - 150));
+		clearTimeout(my.game.robotTimer);
+		my.game.robotTimer = setTimeout(function(){
+			if(active()) my.turnRobot(robot, text);
+		}, delay);
+	}
+	if(done.length >= 24 || robot._robotGaveUp) return;
 	getAuto.call(my, my.game.theme, 2).then(function(list){
-		if(list.length){
-			list.sort(function(a, b){ return b.hit - a.hit; });
-			if(ROBOT_HIT_LIMIT[level] > list[0].hit) denied();
-			else pickList(list);
-		}else denied();
+		if(!active()) return;
+		list = (list || []).filter(function(w){
+			return w && typeof w._id === 'string' && !done.includes(w._id) && !my.game.chain.includes(w._id);
+		});
+		if(!list.length) return send(`${theme}... T.T`);
+		list.sort(function(a,b){ return b._id.length - a._id.length || (b.hit || 0) - (a.hit || 0); });
+		var fitting = list.filter(function(w){ return w._id.length <= ROBOT_LENGTH_LIMIT[level]; });
+		if(!fitting.length) fitting = list;
+		var selected;
+		if(level === 4) selected = fitting[0];
+		else if(level === 3) selected = fitting[Math.floor(Math.random()*Math.min(4, fitting.length))];
+		else if(level === 2) selected = fitting[Math.floor(Math.random()*Math.min(12, fitting.length))];
+		else{
+			fitting.sort(function(a,b){return (b.hit || 0) - (a.hit || 0);});
+			selected = fitting[Math.floor(Math.random()*Math.min(level ? 12 : 20, fitting.length))];
+		}
+		send(selected._id);
 	});
-	function denied(){
-		text = `${my.game.theme}... T.T`;
-		after();
-	}
-	function pickList(list){
-		if(list) do{
-			if(!(w = list.shift())) break;
-		}while(false);
-		if(w){
-			text = w._id;
-			delay += 500 * ROBOT_THINK_COEF[level] * Math.random() / Math.log(1.1 + w.hit);
-			after();
-		}else denied();
-	}
-	function after(){
-		delay += text.length * ROBOT_TYPE_COEF[level];
-		setTimeout(my.turnRobot, delay, robot, text);
-	}
 };
+
 function isChainable(text, theme){
 	return toRegex(theme).exec(text) != null;
 }
@@ -266,7 +283,14 @@ function getAuto(theme, type){
 	if(my.opts.strict) aqs.push([ 'type', Const.KOR_STRICT ], [ 'flag', { $lte: 3 } ]);
 	else aqs.push([ 'type', Const.KOR_GROUP ]);
 	if(my.game.chain) aqs.push([ '_id', { '$nin': my.game.chain } ]);
-	raiser = DB.kkutu[my.rule.lang].find.apply(this, aqs).limit(bool ? 1 : 123);
+	raiser = DB.kkutu[my.rule.lang].find.apply(this, aqs);
+	if(type == 2){
+		var current = my.game.seq && my.game.seq[my.game.turn];
+		var robotLevel = current && current.robot ? Math.max(0, Math.min(4, Number(current.level) || 0)) : 0;
+		raiser.sort([ robotLevel >= 3 ? 'length(_id)' : 'hit', -1 ]);
+	}
+	if(type == 3) raiser.sort([ 'hit', -1 ]);
+	raiser.limit(bool ? 1 : (type == 3 ? 256 : (type == 2 ? 400 : 123)));
 	switch(type){
 		case 0:
 		default:
@@ -282,6 +306,13 @@ function getAuto(theme, type){
 		case 2:
 			aft = function($md){
 				R.go($md);
+			};
+			break;
+		case 3: // Timed-out turn: up to nine hints.
+			aft = function($md){
+				R.go($md.filter(function(w){
+                    return w && typeof w._id === 'string' && Array.from(w._id).length <= 10;
+                }).slice(0, 9));
 			};
 			break;
 	}

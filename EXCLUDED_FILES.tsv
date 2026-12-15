@@ -1,0 +1,74 @@
+path	reason
+Dockerfile	old deployment or generated launcher; not validated
+KKUTU_ERROR.log	operational log
+Server/lib/Web/lib/in_portal - 복사본.js	backup/operational archive
+Server/lib/Web/main.js.mc-editor-original	backup/operational archive
+Server/lib/Web/main.js.mc-editor-routing.json	backup/operational archive
+Server/lib/Web/main_old.js	backup/operational archive
+Server/lib/Web/public/dl/CrownRun-ResourcePack.zip	backup/operational archive
+Server/lib/Web/public/img/kkutu/short_logo.png.old	backup/operational archive
+Server/lib/Web/public/img/login/daldalso.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/daldalso.webp	asset/data rights not verified
+Server/lib/Web/public/img/login/default.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/discord.png	asset/data rights not verified
+Server/lib/Web/public/img/login/discord.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/facebook.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/github.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/google.png	asset/data rights not verified
+Server/lib/Web/public/img/login/google.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/instagram.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/kakao.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/line.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/naver.png	asset/data rights not verified
+Server/lib/Web/public/img/login/naver.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/osu.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/roblox-black.png	asset/data rights not verified
+Server/lib/Web/public/img/login/roblox-black.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/roblox-white.png	asset/data rights not verified
+Server/lib/Web/public/img/login/roblox-white.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/roblox.png	asset/data rights not verified
+Server/lib/Web/public/img/login/roblox.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/spotify.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/twitch.svg	asset/data rights not verified
+Server/lib/Web/public/img/login/twitter.svg	asset/data rights not verified
+Server/lib/Web/public/img/partner/1.png	asset/data rights not verified
+Server/lib/Web/public/img/partner/2.png	asset/data rights not verified
+Server/lib/Web/public/js/in_portal.min - 복사본.js	backup/operational archive
+Server/lib/Web/public/media/kkutu/LobbyBGM FREE.mp3	asset/data rights not verified
+Server/lib/Web/public/media/kkutu/LobbyBGM 멀티 트랙.mp3	asset/data rights not verified
+Server/lib/Web/public/media/kkutu/timeout_old.mp3	asset/data rights not verified
+Server/lib/Web/public/roblox-oauth-review.mp4	asset/data rights not verified
+Server/lib/Web/public/tosold.html	operator-specific text; replaced with local placeholders where required
+Server/lib/Web/public/끄투배경.png	asset/data rights not verified
+Server/lib/data/level.fla	asset/data rights not verified
+Server/lib/data/logo(200x100).fla	asset/data rights not verified
+Server/lib/data/logo(200x200).fla	asset/data rights not verified
+Server/lib/data/moremi.fla	asset/data rights not verified
+Server/lib/data/proverbs.txt	asset/data rights not verified
+Server/lib/sub/auth.json	configuration replaced by examples
+Server/lib/sub/global.json	configuration replaced by examples
+Server/lib/sub/kkutugame-oauth.json	configuration replaced by examples
+Server/lib/sub/pub.txt	replaced documentation or deployment marker
+Server/lib/sub/unified - 복사본.json	backup/operational archive
+Server/lib/sub/unified.json	configuration replaced by examples
+VERIFICATION.json	backup/operational archive
+docker-compose.yml	old deployment or generated launcher; not validated
+manifest.json	old patch manifest (not applicable)
+psql.Dockerfile	old deployment or generated launcher; not validated
+server-flush.bat	old deployment or generated launcher; not validated
+settings.json	configuration replaced by examples
+ssl/origin.crt	TLS operational material
+ssl/origin.key	TLS operational material
+tools/KKuTu-Dialog-Fix-20261206.zip	backup/operational archive
+tools/codex-dialog-fix-20261206-before/lib/in_game_kkutu.js	backup/operational archive
+tools/codex-dialog-fix-20261206-before/public/js/in_game_kkutu.min.js	backup/operational archive
+tools/codex-dialog-fix-20261206-before/views/kkutu.pug	backup/operational archive
+tools/codex-dialog-fix-20261206-before/views/m_kkutu.pug	backup/operational archive
+Server/lib/Web/public/img/kkutu/intro.png	operating version withheld; original repository bytes substituted
+Server/lib/Web/public/img/kkutu/m_intro.png	operating version withheld; original repository bytes substituted
+Server/lib/Web/public/img/kkutu/short_logo.png	operating version withheld; original repository bytes substituted
+Server/lib/Web/public/media/kkutu/LobbyBGM.mp3	operating version withheld; original repository bytes substituted
+Server/lib/Web/public/media/kkutu/round_start.mp3	operating version withheld; original repository bytes substituted
+Server/lib/Web/public/media/kkutu/timeout.mp3	operating version withheld; original repository bytes substituted
+db.sql	operating dump replaced by schema-only SQL
+node_modules/ (all locations)	generated dependencies; individual contents not inspected
