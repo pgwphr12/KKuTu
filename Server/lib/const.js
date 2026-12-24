@@ -47,6 +47,8 @@ exports.OPTIONS = {
 	'k32': { name: "Sami" },
 	'no2': { name: "No2" },
 	'unk': { name: "Unknown" },
+	'rdu': { name: 'RobloxDueum' },
+	'fdu': { name: 'FreeDueum' },
 	'stk': { name: "StackKill" },
 	'njg': { name: "NoMidJoin" },
 	'ngs': { name: "NoGuest" }
@@ -203,11 +205,15 @@ exports.RULE = {
 		ewq: true
 	}
 };
+exports.RULE.KKU = { ...exports.RULE.KSH, opts: exports.RULE.KSH.opts.slice() };
 // Room admission options apply to every mode; stack-kill protection only to word chains.
 Object.keys(exports.RULE).forEach(function(key){
     var rule = exports.RULE[key];
     rule.opts.push('njg', 'ngs');
-    if(rule.rule === 'Classic') rule.opts.push('stk');
+    if(rule.rule === 'Classic') {
+        rule.opts.push('stk');
+        if(rule.lang === 'ko') rule.opts.push('rdu', 'fdu');
+    }
 });
 exports.getPreScore = function(text, chain, tr){
 	return 2 * (Math.pow(5 + 7 * (text || "").length, 0.74) + 0.88 * (chain || []).length) * ( 0.5 + 0.5 * tr );

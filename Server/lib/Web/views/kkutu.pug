@@ -41,10 +41,10 @@ block Subject
 	title= L('title')
 
 block JS
-	script(type='text/javascript', src='/js/p112_room_rules.js?v=20261214')
+	script(type='text/javascript', src='/js/p112_room_rules.js?v=116-ui2')
 	script(type='text/javascript', src='/js/p111b_game_notice.js?v=111b3')
 	script(type='text/javascript', src='/js/p112_high_refresh_fx.js?v=1121')
-	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=112dialogfix1')
+	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=116-beat2')
 	script(type='text/javascript', src='/js/p112_kkutu3_word_motion.js?v=112k3w3')
 	script(type='text/javascript', src='/js/p112_turn_hint_grid.js?v=112h1')
 	script(src='https://www.google.com/recaptcha/api.js')
@@ -281,6 +281,7 @@ block Middle
 						select#room-mode
 							optgroup(label=L('mcKorean'))
 								option(value=3)= L('modeKSH')
+								option(value=locals.MODE.indexOf('KKU'))= L('modeKKU')
 								option(value=2)= L('modeKKT')
 								option(value=8)= L('modeKAP')
 								option(value=6)= L('modeKTY')

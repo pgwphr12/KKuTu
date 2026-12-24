@@ -1084,6 +1084,7 @@ exports.Room = function(room, channel){
 			}
 			// Defense against unsupported combinations in worker/master state.
 			if(my.opts.unknown) my.opts.stackkill = false;
+			if(my.opts.robloxdueum) my.opts.freedueum = false;
 			if(ijc = my.rule.opts.includes("ijp")){
 				ij = Const[`${my.rule.lang.toUpperCase()}_IJP`];
 				my.opts.injpick = (room.opts.injpick || []).filter(function(item){ return ij.includes(item); });
@@ -1486,6 +1487,7 @@ function getRewards(mode, score, bonus, rank, all, ss){
 	// all은 1~8
 	// rank는 0~7
 	switch(Const.GAME_TYPE[mode]){
+		case "KKU":
 		case "EKT":
 			rw.score += score * 1.4;
 			break;

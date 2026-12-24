@@ -178,6 +178,7 @@ $(document).ready(function(){
 		{ key: "missing", value: "/media/kkutu/missing.mp3" },
 		{ key: "mission", value: "/media/kkutu/mission.mp3" },
 		{ key: "kung", value: "/media/kkutu/kung.mp3" },
+        { key: "knockout", value: "/media/kkutu/knockout-impact.mp3" },
 		{ key: "horr", value: "/media/kkutu/horr.mp3" },
 	];
 	for(i=0; i<=10; i++) $data._soundList.push(

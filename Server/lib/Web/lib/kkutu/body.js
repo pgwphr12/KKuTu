@@ -1088,7 +1088,10 @@ function userListBar(o, forInvite){
 			requestProfile($(e.currentTarget).attr('id').slice(11));
 		});
 	}
-	renderUserAvatar($avatar, o);
+	if(forInvite) renderUserAvatar($avatar, o);
+    else if(o.guest || /^guest__/.test(o.id) || !o.profile.image){
+        $avatar.text('?').css({textAlign: 'center', fontWeight: 'bold', lineHeight: '18px'});
+    }else renderUserAvatar($avatar, o, true);
 	addonNickname($R, o);
 	
 	return $R;
@@ -2421,10 +2424,12 @@ function vibrate(level){
 		addTimeout(vibrate, 50, level * 0.7);
 	}, 50);
 }
-function pushDisplay(text, mean, theme, wc){
+function pushDisplay(text, mean, theme, wc, freeWordSerial, knockout){
 	var len;
 	var mode = MODE[$data.room.mode];
-	var isKKT = mode == "KKT";
+	var originalText = text;
+    text = badWords(text);
+    var isKKT = mode == "KKT";
 	var isRev = mode == "KAP";
 	var beat = BEAT[len = text.length];
 	var ta, kkt;
@@ -2453,50 +2458,56 @@ function pushDisplay(text, mean, theme, wc){
 				.addClass("display-text")
 				.css({ 'float': isRev ? "right" : "left", 'margin-top': -6, 'font-size': 36 })
 				.hide()
-				.html(isRev ? text.charAt(len - j - 1) : text.charAt(j))
+				.text(isRev ? text.charAt(len - j - 1) : text.charAt(j))
 			);
-			j++;
-			addTimeout(function($l, snd){
+			var originalGlyph = originalText.charAt(isRev ? len - j - 1 : j);
+            j++;
+			addTimeout(function($l, snd, rawGlyph, finalHit){
 				var anim = { 'margin-top': 0 };
 				
-				playSound(snd);
-				if($l.html() == $data.mission){
+				playSound(finalHit ? "knockout" : snd);
+				if(rawGlyph == $data.mission){
 					playSound('mission');
 					$l.css({ 'color': "#66FF66" });
 					anim['font-size'] = 24;
 				}else{
 					anim['font-size'] = 20;
 				}
-				$l.show().animate(anim, 100);
-			}, Number(i) * tick, $l, ta);
+				if(finalHit) $l.css("color", "#ff4949");
+                $l.show().animate(anim, 100);
+			}, Number(i) * tick, $l, ta, originalGlyph, knockout && j === len);
 		}
 		i = $stage.game.display.children("div").get(0);
 		$(i).css(isRev ? 'margin-right' : 'margin-left', ($stage.game.display.width() - 20 * len) * 0.5);
 	}else{
 		j = "";
 		if(isRev) for(i=0; i<len; i++){
-			addTimeout(function(t){
-				playSound(ta);
-				if(t == $data.mission){
+			addTimeout(function(t, rawGlyph, finalHit){
+				playSound(finalHit ? "knockout" : ta);
+                t=$("<span>").text(t).html();
+                if(finalHit) t = "<label style='color:#ff4949'>" + t + "</label>";
+                if(finalHit) t = "<label style='color:#ff4949'>" + t + "</label>";
+				if(rawGlyph == $data.mission){
 					playSound('mission');
 					j = "<label style='color: #66FF66;'>" + t + "</label>" + j;
 				}else{
 					j = t + j;
 				}
 				$stage.game.display.html(j);
-			}, Number(i) * sg / len, text[len - i - 1]);
+			}, Number(i) * sg / len, text[len - i - 1], originalText[len - i - 1], knockout && i === len - 1);
 		}
 		else for(i=0; i<len; i++){
-			addTimeout(function(t){
-				playSound(ta);
-				if(t == $data.mission){
+			addTimeout(function(t, rawGlyph, finalHit){
+				playSound(finalHit ? "knockout" : ta);
+                t=$("<span>").text(t).html();
+				if(rawGlyph == $data.mission){
 					playSound('mission');
 					j += "<label style='color: #66FF66;'>" + t + "</label>";
 				}else{
 					j += t;
 				}
 				$stage.game.display.html(j);
-			}, Number(i) * sg / len, text[i]);
+			}, Number(i) * sg / len, text[i], originalText[i], knockout && i === len - 1);
 		}
 	}
 	addTimeout(function(){
@@ -2511,7 +2522,7 @@ function pushDisplay(text, mean, theme, wc){
 					.animate({ 'font-size': 20 }, tick);
 			}, i * tick * 2, i);
 		}
-		addTimeout(pushHistory, tick * 4, text, mean, theme, wc);
+		addTimeout(pushHistory, tick * 4, originalText, mean, theme, wc);
 		if(!isKKT) playSound(kkt);
 	}, sg);
 }
@@ -3013,15 +3024,16 @@ function applyOwnMoremiChoice(enabled){
 function useMoremiForUser(user){
     return !user || !user.profile || user.robot || user.profile.useMoremi !== false;
 }
-function renderUserAvatar(target, user){
+function renderUserAvatar(target, user, forceProfile){
     var $avatar = $(target).empty();
     var equipped = (user && user.equip) || {};
-    if(useMoremiForUser(user) || !user.profile.image){
+    if((!forceProfile && useMoremiForUser(user)) || !user.profile.image){
         renderMoremi($avatar, equipped);
         return;
     }
     $avatar.append($('<img>').addClass('moremies moremi-body')
         .attr('src', user.profile.image)
+        .one('error', function(){ if(forceProfile) $avatar.text('?'); })
         .css({ width: '100%', height: '100%', 'object-fit': 'cover' }));
     // Badge remains visible over the OAuth profile photo.
     if(equipped.BDG){

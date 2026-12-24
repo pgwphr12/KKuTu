@@ -193,7 +193,7 @@ var L;
 		(global.expl = function($mother){
 			var $q = $mother ? $mother.find(".expl") : $(".expl");
 			
-			$q.parent().addClass("expl-mother").on('mouseenter', function(e){
+			$q.parent().not("#RoomDiag .dialog-opt, #QuickDiag .dialog-opt").addClass("expl-mother").on('mouseenter', function(e){
 				var $e = $(e.currentTarget).children(".expl");
 				
 				explSize = [ $e.width(), $e.height() ];

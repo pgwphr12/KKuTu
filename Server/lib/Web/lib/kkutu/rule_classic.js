@@ -22,7 +22,7 @@ $lib.Classic.roundReady = function(data){
 	
 	clearBoard();
 	$data._roundTime = $data.room.time * 1000;
-	$stage.game.display.html(getCharText(data.char, data.subChar));
+	$stage.game.display.html(data.prefixes ? data.prefixes.join(' / ') : getCharText(data.char, data.subChar));
 	$stage.game.chain.show().html($data.chain = 0);
 	if($data.room.opts.mission){
 		$stage.game.items.show().css('opacity', 1).html($data.mission = data.mission);
@@ -41,7 +41,7 @@ $lib.Classic.turnStart = function(data){
 	if($data._tid.robot) $data._tid = $data._tid.id;
 	data.id = $data._tid;
 	
-	$stage.game.display.html($data._char = getCharText(data.char, data.subChar, data.wordLength));
+	$stage.game.display.html($data._char = data.prefixes ? data.prefixes.join(' / ') : getCharText(data.char, data.subChar, data.wordLength));
 	$("#game-user-"+data.id).addClass("game-user-current");
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
@@ -55,7 +55,7 @@ $lib.Classic.turnStart = function(data){
 	ws.onmessage = _onMessage;
 	stopSmoothTurnTimer();
 	clearTrespasses();
-	$data._chars = [ data.char, data.subChar ];
+	$data._chars = data.prefixes || [ data.char, data.subChar ];
 	$data._speed = data.speed;
 	startSmoothTurnTimer();
 	$data.turnTime = data.turnTime;
@@ -96,7 +96,7 @@ $lib.Classic.turnEnd = function(id, data){
 		clearTimeout($data._fail);
 		$stage.game.here.hide();
 		$stage.game.chain.html(++$data.chain);
-		pushDisplay(data.value, data.mean, data.theme, data.wc);
+		pushDisplay(data.value, data.mean, data.theme, data.wc, undefined, data.knockout);
 	}else{
 		checkFailCombo(id);
 		$sc.addClass("lost");
@@ -106,7 +106,15 @@ $lib.Classic.turnEnd = function(id, data){
 	}
 	if(data.hint){
 		data.hint = data.hint._id;
-		hi = data.hint.indexOf($data._chars[0]);
+		if(MODE[$data.room.mode] === 'KKU'){
+            var prefix = $data._chars.find(function(value){
+                return value && data.hint.startsWith(value);
+            }) || '';
+            $stage.game.display.empty()
+                .append($("<label>").text(prefix))
+                .append($("<label>").css('color', "#AAAAAA").text(data.hint.slice(prefix.length)));
+        }else{
+        hi = data.hint.indexOf($data._chars[0]);
 		if(hi == -1) hi = data.hint.indexOf($data._chars[1]);
 		
 		if(MODE[$data.room.mode] == "KAP") $stage.game.display.empty()
@@ -115,6 +123,7 @@ $lib.Classic.turnEnd = function(id, data){
 		else $stage.game.display.empty()
 			.append($("<label>").html(data.hint.slice(0, hi + 1)))
 			.append($("<label>").css('color', "#AAAAAA").html(data.hint.slice(hi + 1)));
+        }
 	}
 	if(data.bonus){
 		mobile ? $sc.html("+" + (b.score - b.bonus) + "+" + b.bonus) : addTimeout(function(){
