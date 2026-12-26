@@ -253,14 +253,30 @@
     inherits: true;
     initial-value: 0;
 }
+@property --k3-spread-progress {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
 .jjoriping.p112-k3-word-motion.k3-shut:not(.cw) {
-    animation: k3Jaw 510ms linear;
-    --k3-rise: calc(var(--jaw-drop) * var(--k3-close));
+    animation: k3Jaw var(--k3-duration, 510ms) ease-in-out;
+    --k3-upper: calc(8px * var(--k3-close));
+    scale: calc(1 + var(--k3-spread, 0) * var(--k3-spread-progress)) 1;
+    transform-origin: center top;
+}
+.jjoriping.k3-shut > .jjoObj,
+.jjoriping.k3-shut::before,
+.jjoriping.k3-shut::after,
+.jjoriping.k3-shut > .jjoDisplayBar {
+    translate: 0 var(--k3-upper);
 }
 @keyframes k3Jaw {
-    0%, 5% { --k3-close: 0; animation-timing-function: cubic-bezier(.45,0,.27,1); }
-    30%, 70% { --k3-close: 1; animation-timing-function: cubic-bezier(.25,0,.18,1); }
-    100% { --k3-close: 0; }
+    0% { --k3-close: 0; --k3-spread-progress: 0; }
+    5% { --k3-spread-progress: 0; }
+    28% { --k3-close: 1; }
+    36%, 65% { --k3-spread-progress: 1; }
+    72% { --k3-close: 1; }
+    100% { --k3-close: 0; --k3-spread-progress: 0; }
 }
 .jjoriping.k3-shut::before,
 .jjoriping.k3-shut::after {
@@ -274,15 +290,17 @@
     border-radius: 50%;
     background: linear-gradient(#111,#111) center / 17px 3px no-repeat, #deaf56;
     pointer-events: none;
-    animation: k3Blink 510ms ease-in-out;
+    animation: k3Blink var(--k3-duration, 510ms) ease-in-out;
 }
 .jjoriping.k3-shut::after { left: var(--blink-right); }
 @keyframes k3Blink {
     0%, 100% { opacity: 0; }
-    8%, 72% { opacity: 1; }
-    92% { opacity: .40; }
+    13%, 72% { opacity: 1; }
+    87% { opacity: .55; }
 }
 .jjoriping.k3-shut > .jjoDisplayBar {
+    --k3-travel: calc(var(--jaw-drop) + var(--p112-k3-bar-height, 80px) - var(--k3-start-height));
+    --k3-rise: calc(var(--k3-travel) * var(--k3-close));
     clip-path: inset(0 0 var(--k3-rise) round 0 0 10px 10px);
 }
 .jjoriping.k3-shut > .jjoDisplayBar::before {
@@ -315,4 +333,24 @@
 }
 .jjoriping.k3-shut .jjo-display {
     translate: 0 calc(-6px * var(--k3-close));
+}
+
+/* A rejected answer never enlarges the board or overlaps the clocks. */
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display > .game-fail-text {
+    display: block;
+    float: none;
+    width: 100%;
+    line-height: 23px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+/* Only the new prompt can reappear when the lower jaw opens. */
+.jjoriping.p112-k3-word-motion:not(.cw) .jjo-display.k3-accepted {
+    opacity: 0;
+    animation: k3AcceptedInk var(--k3-duration, 510ms) ease-out both;
+}
+@keyframes k3AcceptedInk {
+    0%, 4% { opacity: 1; }
+    27%, 100% { opacity: 0; }
 }

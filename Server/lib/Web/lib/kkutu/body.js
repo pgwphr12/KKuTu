@@ -2588,7 +2588,7 @@ function processWord(word, _mean, _theme, _wcs){
 	var themeCodes = _theme ? _theme.split(',') : [];
 	var hasGameTheme = themeCodes.indexOf('GAM') !== -1;
 	var themes = themeCodes.filter(function(_t){
-		return _t !== 'GAM';
+		return _t !== 'GAM' && _t !== 'RIVL';
 	}).map(function(_t){
 		return L['theme_' + _t];
 	});

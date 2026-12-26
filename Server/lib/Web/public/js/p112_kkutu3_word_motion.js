@@ -185,9 +185,12 @@
             wrapped.p112K3HeightHook = true;
             window.pushDisplay = wrapped;
         }
+        function isTransientDisplay() {
+            return display.classList.contains('k3-accepted') || !!display.querySelector('.game-fail-text');
+        }
         function measure() {
             rafId = 0;
-            if (!canMeasure()) return;
+            if (!canMeasure() || isTransientDisplay()) return;
             recordBase();
             if (!panelHeight) return;
             if (panel.style.height !== panelHeight + 'px') panel.style.height = panelHeight + 'px';
@@ -272,11 +275,27 @@
             panel.style.setProperty('--blink-left', (left.left - bounds.left + 16) + 'px');
             panel.style.setProperty('--blink-right', (right.left - bounds.left + 16) + 'px');
             panel.style.setProperty('--blink-y', (left.top - bounds.top + 13) + 'px');
-            panel.style.setProperty('--jaw-drop', (bar.getBoundingClientRect().height - 37) + 'px');
+            // Keep the closed edge aligned if the next prompt resets a tall board.
+            const height = bar.getBoundingClientRect().height;
+            const contentHeight = parseFloat(window.getComputedStyle(bar).height);
+            panel.style.setProperty('--jaw-drop', (height - 37) + 'px');
+            panel.style.setProperty('--k3-start-height', contentHeight + 'px');
+            // Use the allotted turn time, not the remaining countdown.
+            const turn = Number(window.$data.turnTime) || 8100;
+            const duration = Math.max(240, Math.min(650, Math.round(turn * 0.065)));
+            panel.style.setProperty('--k3-duration', duration + 'ms');
+            // Keep the widening inside the visible game area on narrow screens.
+            const area = root.getBoundingClientRect();
+            const room = Math.max(0, Math.min(bounds.left - area.left, area.right - bounds.right));
+            const spread = Math.min(0.158, 2 * room / bounds.width);
+            panel.style.setProperty('--k3-spread', String(spread));
+            display.classList.add('k3-accepted');
             panel.classList.add('k3-shut');
         }
         panel.addEventListener('animationend', function (event) {
-            if (event.target === panel && event.animationName === 'k3Jaw') panel.classList.remove('k3-shut');
+            if (event.target !== panel || event.animationName !== 'k3Jaw') return;
+            panel.classList.remove('k3-shut');
+            if (display.classList.contains('k3-accepted')) resetBoard();
         });
         function onTextChange() {
             // Legacy crossword, quiz, typing and board modes do not use the
@@ -296,6 +315,13 @@
                 }
                 return;
             }
+            if (display.querySelector('.game-fail-text')) {
+                lastText = display.textContent || '';
+                updateMode();
+                resetBoard();
+                return;
+            }
+            if (display.classList.contains('k3-accepted')) return;
             // Beat glyphs were inserted in advance, hidden. Each reveal can
             // change flex wrapping without changing display.textContent.
             var newlyRevealed = updateMode();
@@ -330,6 +356,13 @@
             for (var i = 0; i < changes.length; i++) {
                 var m = changes[i];
                 if (m.type !== 'attributes') {
+                    // A prompt may repeat the same text. Use the DOM replacement,
+                    // not string equality, to release the previous answer.
+                    display.classList.remove('k3-accepted');
+                    if (display.querySelector('.game-fail-text')) {
+                        panel.classList.remove('k3-shut');
+                        resetBoard();
+                    }
                     needsUpdate = true;
                     break;
                 }
@@ -380,6 +413,7 @@
             lastCrosswordState = crossword;
             if (crossword) {
                 panel.classList.remove('k3-shut');
+                display.classList.remove('k3-accepted');
                 restoreFlight();
                 resetBoard();
                 panel.style.removeProperty('height');

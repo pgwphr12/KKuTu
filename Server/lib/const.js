@@ -242,7 +242,7 @@ exports.KO_INJEONG = [
 	"MOB", "HYK", "CYP", "HRH", "STA", "OIJ",
 	"KGR", "ESB", "ELW", "OIM", "OVW", "NEX", /*"WOW",*/
 	"YRY", "KPO", "JLN", "JAN", "ZEL", "POK", "HAI",
-	"HSS", "KMV", "HDC", "HOS", "UNH", "KMS", "LIT", "WEB", "VGM", "GSI", "NFL", "CUL", "MUS", "CHT", "JPN", "GAM", "BLA", "PGO", "ACNH", "PJS", "YGO", "EDCM", "DRMS"
+	"HSS", "KMV", "HDC", "HOS", "UNH", "KMS", "LIT", "WEB", "VGM", "GSI", "NFL", "CUL", "MUS", "CHT", "JPN", "GAM", "RIVL", "BLA", "PGO", "ACNH", "PJS", "YGO", "EDCM", "DRMS"
 ];
 exports.EN_INJEONG = [
 	"LOL"
