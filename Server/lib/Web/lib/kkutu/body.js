@@ -242,7 +242,7 @@ async function checkAge(){
 		}
 	}
 }
-async // 게스트는 서버에서 내려 준 고정 제목만 선택 가능합니다. 일반 사용자는 입력창 유지.
+// 게스트는 서버에서 내려 준 고정 제목만 선택 가능합니다. 일반 사용자는 입력창 유지.
 function p111bApplyGuestTitles(titles){
     if(!$data.guest || !Array.isArray(titles) || !titles.length) return;
     var $old = $("#room-title"), $select = $("<select>").attr('id','room-title');
@@ -948,6 +948,7 @@ function updateUI(myRoom, refresh){
 	$data._only = only;
 	setLocation($data.place);
 	$(".kkutu-menu ."+only).show();
+    if(mobile && window.kkutuMobileUI) window.kkutuMobileUI(only);
 }
 function animModified(cls){
 	$(cls).addClass("room-head-modified");

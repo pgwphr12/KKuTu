@@ -54,7 +54,7 @@
         // this restores long-word height without the previous performance cost.
         function isFreeMode() {
             var room = window.$data && window.$data.room;
-            return !!(room && window.MODE && window.MODE[room.mode] === 'XBB');
+            return !!(room && window.MODE && ['XBB','KBB','EBB'].includes(window.MODE[room.mode]));
         }
         function canAnimate() { return !isCrossword() && (isWordMotionMode() || isFreeMode()); }
         function canMeasure() { return canAnimate(); }
@@ -261,68 +261,23 @@
                 old.item.classList.add('p112-k3-history-arrived');
             }
         }
-        function flyWordToHistory(item) {
-            if (!canAnimate() || !visible()) return;            if (!item || !item.isConnected) return;
-            restoreFlight();
-            var word = (display.textContent || '').trim();
-            // A short-word BEAT mode may hide the displayed divs when the next
-            // turn starts. The history node still contains the accepted word.
-            var accepted = item.firstChild && item.firstChild.nodeType === 3
-                ? item.firstChild.nodeValue.trim() : '';
-            // Never animate errors/failed words or an accepted history word from
-            // an unrelated display state. Only the displayed ACCEPTED word flies.
-            if (display.querySelector('.game-fail-text')) return;
-            var sourceMatches = !!accepted && word === accepted;
-            if (!sourceMatches) return;
-            var s = display.getBoundingClientRect();
-            var d = item.getBoundingClientRect();
-            if (!s.width || !s.height) return;
-
-            var ghost = document.createElement('div');
-            ghost.className = 'p112-k3-flight-ghost';
-            ghost.textContent = word;
-            var width = Math.min(s.width, Math.max(78, Math.min(460, 29 * word.length + 30)));
-            var height = Math.min(Math.max(38, s.height), 122);
-            ghost.style.fontSize = (word.length <= 6 ? 28 : 21) + 'px';
-            var sx = s.left + s.width / 2;
-            var sy = s.top + Math.min(s.height, 55) / 2;
-            ghost.style.width = width + 'px';
-            ghost.style.height = height + 'px';
-            ghost.style.left = (sx - width / 2) + 'px';
-            ghost.style.top = (sy - height / 2) + 'px';
-            document.body.appendChild(ghost);
-
-            // Keep real DOM/meaning and history timing intact; only their visibility is animated.
-            var id = String(Date.now()) + ':' + Math.random().toString(36).slice(2);
-            var flight = { id: id, ghost: ghost, animation: null, timer: 0, item: item };
-            activeFlight = flight;
-            if (sourceMatches) {
-                display.dataset.p112K3Hidden = id;
-                display.classList.add('p112-k3-consuming');
-                display.classList.remove('p112-k3-mouth-open');
-                void display.offsetWidth;
-                display.classList.add('p112-k3-mouth-open');
-            }
-            item.classList.add('p112-k3-history-pending');
-
-            var targetX = d.left + (d.width > 10 ? d.width / 2 : 100);
-            var targetY = (d.height ? d.top + d.height / 2 : sy + 65);
-            var dx = Math.max(-window.innerWidth, Math.min(window.innerWidth, targetX - sx));
-            var dy = Math.max(-window.innerHeight, Math.min(window.innerHeight, targetY - sy));
-            var steps = [
-                { offset: 0, opacity: .99, transform: 'translate3d(0,0,0) scale(1)' },
-                { offset: .17, opacity: 1, transform: 'translate3d(0,-3px,0) scale(1.31)' },
-                { offset: .38, opacity: 1, transform: 'translate3d(0,6px,0) scale(.70)' },
-                { offset: .57, opacity: 1, transform: 'translate3d(0,10px,0) scale(.12)' },
-                { offset: .75, opacity: 1, transform: 'translate3d(' + (dx*.35) + 'px,' + (dy*.38) + 'px,0) scale(.24)' },
-                { offset: 1, opacity: 0, transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(.48)' }
-            ];
-            if (ghost.animate) {
-                flight.animation = ghost.animate(steps, { duration: 540, easing: 'cubic-bezier(.23,.72,.25,1)', fill: 'both' });
-                flight.animation.onfinish = function () { if (activeFlight === flight) restoreFlight(); };
-            }
-            flight.timer = window.setTimeout(function () { if (activeFlight === flight) restoreFlight(); }, 590);
+        function closeMouth(item) {
+            if (!visible() || display.querySelector('.game-fail-text')) return;
+            const accepted = item.firstChild && item.firstChild.nodeValue;
+            if (!accepted || display.textContent.trim() !== accepted.trim()) return;
+            panel.classList.remove('k3-shut');
+            const bounds = panel.getBoundingClientRect();
+            const left = panel.querySelector('.jjoEyeL').getBoundingClientRect();
+            const right = panel.querySelector('.jjoEyeR').getBoundingClientRect();
+            panel.style.setProperty('--blink-left', (left.left - bounds.left + 16) + 'px');
+            panel.style.setProperty('--blink-right', (right.left - bounds.left + 16) + 'px');
+            panel.style.setProperty('--blink-y', (left.top - bounds.top + 13) + 'px');
+            panel.style.setProperty('--jaw-drop', (bar.getBoundingClientRect().height - 37) + 'px');
+            panel.classList.add('k3-shut');
         }
+        panel.addEventListener('animationend', function (event) {
+            if (event.target === panel && event.animationName === 'k3Jaw') panel.classList.remove('k3-shut');
+        });
         function onTextChange() {
             // Legacy crossword, quiz, typing and board modes do not use the
             // word-consumption animation. Never measure or animate their DOM.
@@ -408,7 +363,7 @@
                     if (node.nodeType !== 1 || !node.classList.contains('history-item')) continue;
                     if (historySeen.has(node)) continue;
                     historySeen.add(node);
-                    flyWordToHistory(node);
+                    closeMouth(node);
                 }
             }
         });
@@ -424,6 +379,7 @@
             if (crossword === lastCrosswordState) return;
             lastCrosswordState = crossword;
             if (crossword) {
+                panel.classList.remove('k3-shut');
                 restoreFlight();
                 resetBoard();
                 panel.style.removeProperty('height');

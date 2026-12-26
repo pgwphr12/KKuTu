@@ -1,0 +1,86 @@
+doctype html
+html(lang='ko')
+  head
+    meta(charset='utf-8')
+    meta(name='viewport' content='width=device-width, initial-scale=1')
+    title 단어·주제 요청 | 파얼끄투
+    link(rel='stylesheet' href='/css/wordportal.css')
+  body
+    header
+      a(href='/') 파얼끄투
+      a(href=url) 단어·주제 요청
+      if user
+        span= user.name
+      else
+        a(href='/login') 로그인
+    main
+      nav(aria-label='요청 언어')
+        each label, code in {ko:'한국어',en:'영어'}
+          a(href='/wordportal?lang='+code+'&view='+view aria-current=lang===code?'page':null)= label
+      nav(aria-label='요청 메뉴')
+        each label, key in {home:'요청하기',all:'전체 현황',mine:'내 요청',guide:'검토 기준'}
+          a(href=url+'&view='+key aria-current=view===key?'page':null)= label
+      if view==='home'
+        h1 단어·주제 요청
+        each group in [{title:'단어',keys:['word','edit','meaning','remove']},{title:'주제',keys:['topic','criteria']}]
+          h2= group.title
+          section
+            each key in group.keys
+              a(href=url+'&view='+key)= types[key]
+      else if view==='guide'
+        h1 검토 기준
+        article
+          h2 단어
+          p 선택한 언어의 표기와 뜻을 확인할 수 있는 출처를 적어 주세요. 수정 요청에는 기존 단어와 바꿀 내용을 함께 적어 주세요.
+          h2 주제
+          p 주제의 범위와 포함할 단어 예시를 적어 주세요. 기준을 바꾸려면 기존 기준과 제안할 기준을 함께 적어 주세요.
+          h2 처리 과정
+          p 요청 내용은 공개됩니다. 개인정보는 적지 마세요. 승인 후 게임에 반영되기까지 시간이 걸릴 수 있습니다.
+          a(href='/legal/word-sources') 단어 출처 안내
+      else if view==='all'||view==='mine'
+        h1= view==='all'?'전체 요청 현황':'내 요청'
+        if !rows.length
+          p 등록된 요청이 없습니다.
+        each row in rows.slice(0,20)
+          article
+            small= '#'+row.id+' · '+types[row.kind]+' · '+new Date(row.created_at).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'})
+            h2= row.subject
+            strong= states[row.state]
+            p= row.detail
+            if row.source
+              p= '출처  '+row.source
+            if row.reason
+              p= '검토 의견  '+row.reason
+            if user && user.admin && user.canWrite && row.state==='pending'
+              form(method='post' action=url)
+                input(type='hidden' name='csrf' value=csrf)
+                input(type='hidden' name='action' value='review')
+                input(type='hidden' name='id' value=row.id)
+                label 검토 의견 (반려 시 필수)
+                  input(name='reason' maxlength='500')
+                button(name='state' value='approved') 승인
+                button(name='state' value='rejected') 반려
+        nav
+          if index
+            a(href=url+'&view='+view+'&p='+(index-1)) 이전
+          if rows.length>20
+            a(href=url+'&view='+view+'&p='+(index+1)) 다음
+      else
+        h1= types[view]
+        if !user
+          a(href='/login') 로그인 후 요청할 수 있습니다.
+        else if !user.canWrite
+          p 요청 권한이 제한된 계정입니다.
+        else
+          form(method='post' action=url)
+            input(type='hidden' name='csrf' value=csrf)
+            input(type='hidden' name='view' value=view)
+            input(type='hidden' name='lang' value=lang)
+            label= ['topic','criteria'].includes(view)?'주제명':'단어'
+              input(name='subject' required maxlength='100')
+            label= ({word:'뜻과 주제',edit:'수정할 내용',meaning:'수정할 뜻',remove:'삭제 사유',topic:'주제 범위와 단어 예시',criteria:'기존 기준과 변경할 기준'})[view]
+              textarea(name='detail' required maxlength='1500' rows='5')
+            label 출처 (선택)
+              input(name='source' maxlength='400')
+            p 요청 내용은 전체 현황에 공개됩니다. 개인정보는 적지 마세요.
+            button(type='submit') 요청 보내기

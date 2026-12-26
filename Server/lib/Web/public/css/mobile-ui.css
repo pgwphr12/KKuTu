@@ -1,0 +1,233 @@
+/* Mobile game shell. Each panel scrolls independently of the page. */
+html.mobile-play,html.mobile-play body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+.mobile-play{--dock:calc(72px + env(safe-area-inset-bottom));--field:58px;--green:#2f684c;--text:#233d33;--edge:#d6e3da}
+.mobile-play #Top{position:fixed;top:var(--screen-top,0px);height:34px;z-index:90}
+.mobile-play #Middle{position:fixed;inset:calc(var(--screen-top,0px) + 34px) 0 auto!important;width:100%!important;height:calc(var(--screen-height,100dvh) - 34px)!important;display:flex;flex-direction:column;gap:8px;margin:0!important;padding:10px 10px calc(var(--dock) + var(--field) + 8px)!important;box-sizing:border-box;overflow:hidden;background:#eff4ef;transform:none!important}
+.mobile-play #Bottom{display:none}
+.mobile-play #Middle > .Product{float:none!important;box-sizing:border-box!important;min-height:0!important;min-width:0!important;margin:0!important;width:100%!important;height:auto!important;flex:1 1 auto;overflow:hidden;background:#fff;border:1px solid var(--edge);border-radius:15px!important;box-shadow:0 2px 5px #1a43200b}
+.mobile-play #Middle > .Product > .product-title{background:#e3ede5;color:var(--text);height:auto!important;min-height:34px;line-height:1.35;padding:8px 10px;box-sizing:border-box;width:100%;border-radius:14px 14px 0 0!important}
+.mobile-play #Middle > .Product > .product-body{width:100%!important;height:calc(100% - 36px)!important;max-height:100%;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:8px;scrollbar-width:thin}
+.mobile-play #Middle > .UserListBox,.mobile-play[data-panel=users] #Middle > .RoomListBox,.mobile-play[data-panel=chat] #Middle > .RoomListBox,.mobile-play[data-panel=chat] #Middle > .RoomBox,.mobile-play[data-panel=chat] #Middle > .GameBox{display:none!important}
+.mobile-play[data-panel=users] #Middle > .UserListBox{display:block!important}
+.mobile-play .users-item,.mobile-play .rooms-item{min-height:42px;box-sizing:border-box;max-width:100%}
+.mobile-play .users-item{display:flex;align-items:center;gap:6px}
+.mobile-play .users-name{flex:1;min-width:0}
+.mobile-play #Middle > .ChatBox{flex:0 0 0;border:0!important;overflow:visible!important;padding:0!important;margin:0!important}
+.mobile-play #Middle > .ChatBox > .product-title,.mobile-play #Chat{display:none}
+.mobile-play #Middle > .ChatBox > .product-body{position:absolute;left:0;right:0;bottom:var(--dock);z-index:75;height:var(--field)!important;display:flex;align-items:center;gap:8px;overflow:hidden;padding:7px 10px;background:#f8fbf9}
+.mobile-play[data-panel=chat] #Middle > .ChatBox{flex:1 1 auto!important;overflow:hidden!important}
+.mobile-play[data-panel=chat] #Middle > .ChatBox > .product-title{display:block}
+.mobile-play[data-panel=chat] #Middle > .ChatBox > .product-body{position:static;display:grid;grid-template-columns:minmax(0,1fr) 72px;grid-template-rows:minmax(0,1fr) 44px;height:calc(100% - 36px)!important}
+.mobile-play[data-panel=chat] #Chat{display:block;grid-column:1/-1;min-height:0;height:100%!important;overflow-y:auto;overscroll-behavior:contain}
+.mobile-play[data-panel=chat] #Middle{padding-bottom:calc(var(--dock) + 10px)!important}
+.mobile-play #Talk,.mobile-play #game-input,.mobile-play #ChatBtn{float:none!important;box-sizing:border-box!important;margin:0!important;height:44px!important;font-size:16px!important;min-width:0;outline-offset:2px}
+.mobile-play #Talk,.mobile-play #game-input{flex:1;width:100%!important;border:1px solid #b8cdc0!important;border-radius:12px!important;padding:0 12px;color:#20382c;background:white}
+.mobile-play #ChatBtn{width:72px!important;flex:0 0 72px;border:0;border-radius:12px!important;background:var(--green)!important;color:white!important;font-weight:bold}
+.mobile-play #ChatBtn:disabled{background:#769386!important}
+.mobile-play #game-input,.mobile-play.draft-mode #Talk{display:none}
+.mobile-play.draft-mode #game-input{display:block}
+.mobile-play.my-turn #game-input{border:2px solid #428359!important}
+.mobile-play .GameBox .game-input{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;visibility:hidden;pointer-events:none}
+.mobile-play #Middle > .kkutu-menu{position:absolute;z-index:80;inset:auto 0 0!important;display:flex!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:4px;margin:0!important;padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;box-sizing:border-box!important;width:100%!important;height:var(--dock)!important;background:#fff;box-shadow:0 -1px 0 var(--edge)}
+.mobile-play #Middle .kkutu-menu button{flex:1 1 0!important;float:none!important;min-width:0!important;width:auto!important;height:58px!important;border:0!important;background:#fff!important;color:#40594c!important;box-shadow:none!important;border-radius:12px!important;font-size:12px!important;line-height:1.3;padding:5px 0!important;white-space:nowrap;margin:0!important;touch-action:manipulation}
+.mobile-play #Middle .kkutu-menu button i{display:block;font-size:19px;margin-bottom:4px}
+.mobile-play #Middle .kkutu-menu button[data-label]:after{content:attr(data-label);display:block;font-size:11px}
+.mobile-play #Middle .kkutu-menu button:is(#NewRoomBtn,#StartBtn,#ReadyBtn){background:var(--green)!important;color:#fff!important}
+.mobile-play #Middle .kkutu-menu button:is([aria-pressed=true],[aria-expanded=true],.toggled){background:#e0eee4!important;color:#265a3e!important}
+.mobile-play #Middle .kkutu-menu button:active{background:#deede2!important;color:#234b34!important}
+.mobile-play:not([data-panel=more]) #Middle .kkutu-menu button:is(#SettingBtn,#CommunityBtn,#DictionaryBtn,#ReplayBtn,#LeaderboardBtn,#SetRoomBtn,#SpectateBtn,#InviteBtn){display:none!important}
+.mobile-play:not([data-phase=for-lobby]) #MobileUsers{display:none!important}
+.mobile-play[data-panel=more] #Middle .kkutu-menu{height:auto!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));padding-top:10px!important;border-radius:18px 18px 0 0;box-shadow:0 -12px 48px #122c2838;max-height:65dvh;overflow:auto}
+.mobile-play[data-panel=more] #Middle .kkutu-menu button[data-label]:not([style*="display: none"]){display:block!important}
+.mobile-play[data-panel=more] #Middle .kkutu-menu #MobileMore{grid-column:1/-1;height:42px!important}
+.mobile-play #Middle .kkutu-menu #CommunityBtn{font-size:0!important}
+.mobile-play #Middle .kkutu-menu #CommunityBtn:before{content:"\f086";font:19px FontAwesome;display:block;margin-bottom:4px}
+.mobile-play #Middle .kkutu-menu #CommunityBtn i{display:none}
+.mobile-play .GameBox .game-head,.mobile-play .GameBox .game-body{width:100%!important;height:auto!important;min-height:0}
+.mobile-play .GameBox .game-body{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin:8px 0}
+.mobile-play .GameBox .game-body .game-user{box-sizing:border-box;min-width:0;flex:1 1 44%;margin:0!important;max-width:100%;border-radius:10px}
+.mobile-play .GameBox .jjoriping,.mobile-play .GameBox .jjoDisplayBar{max-width:100%!important;box-sizing:border-box}
+.mobile-play .GameBox .jjo-display{max-width:100%;overflow-wrap:anywhere}
+.mobile-play .GameBox .history-holder{max-width:100%}
+.mobile-play .GameBox .p112-server-link{display:none}
+.mobile-play .dialog{max-width:calc(100vw - 16px)!important;max-height:calc(var(--screen-height,100dvh) - 16px)!important;overflow:auto;overscroll-behavior:contain}
+.mobile-play .dialog input:not([type=checkbox]):not([type=radio]),.mobile-play .dialog select{font-size:16px!important;max-width:100%;box-sizing:border-box}
+.mobile-play .dialog button{min-height:40px}
+.mobile-play .dialog .dialog-head{max-width:100%}
+.mobile-play .dialog .dialog-title{max-width:calc(100% - 32px)}
+.mobile-play #Middle .kkutu-menu button#ExitBtn{color:#9d3c33!important}
+@media(max-width:360px){.mobile-play #Middle .kkutu-menu button[data-label]:after,.mobile-play #Middle .kkutu-menu button{font-size:10px!important}}
+@media(max-height:520px){.mobile-play{--dock:52px}.mobile-play #Middle .kkutu-menu button{height:40px!important}.mobile-play #Middle .kkutu-menu button i{font-size:15px;margin-bottom:2px}.mobile-play #Middle{padding-top:4px!important}}
+.mobile-play #Middle .kkutu-menu #MobileMore,.mobile-play #Middle .kkutu-menu #MobileChat,.mobile-play[data-phase=for-lobby] #Middle .kkutu-menu #MobileUsers{display:block!important}
+
+.mobile-play #Middle .kkutu-menu :is(#MobileUsers,#MobileChat,#MobileMore){order:5}
+.mobile-play #Middle .kkutu-menu #MobileMore{order:6}
+.mobile-play #Middle .kkutu-menu #ExitBtn{order:4}
+.mobile-play #Middle > .ChatBox{position:static!important;transform:none!important;filter:none!important;contain:none!important}
+.mobile-play #Middle > .ChatBox > .product-body{width:100%!important;max-width:none!important;min-height:0!important}
+.mobile-play #Middle > .Product{padding:0!important}
+.mobile-play #Middle > .RoomListBox .rooms-item{display:grid;grid-template-columns:10px 30px minmax(0,1fr) 46px 24px;align-items:center;gap:6px;padding:12px 10px;margin:0 0 8px;width:100%!important;height:auto!important;border-radius:12px;border:1px solid var(--edge);color:var(--text);background:#f7faf8}
+.mobile-play .rooms-item > div{float:none!important;margin:0!important;width:auto!important;min-width:0}
+.mobile-play .rooms-item .rooms-title{font-size:15px;font-weight:bold}
+.mobile-play .rooms-item > div:has(.rooms-mode){grid-column:3/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:5px;font-size:12px}
+.mobile-play .rooms-item .rooms-mode{width:auto!important;max-width:100%;overflow-wrap:anywhere}
+.mobile-play .rooms-item .rooms-lock{grid-column:5;grid-row:1}
+.mobile-play .rooms-item .rooms-limit{font-weight:600}
+.mobile-play .rooms-item .rooms-number{font-size:12px}
+.mobile-play #Middle > .RoomListBox .rooms-create{display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:100%!important;min-height:86px;margin:0!important;border:1px dashed #abcab5;border-radius:12px;background:#edf6ee;color:#336b4a;font-size:16px}
+.mobile-play #Middle > .RoomListBox .rooms-create > div{width:100%!important;white-space:nowrap;text-align:center;line-height:1.5}
+.mobile-play #Middle > .RoomListBox .product-body{overflow-x:hidden!important}
+.mobile-play #Middle > .Product .product-title{font-size:15px!important}
+.mobile-play .RoomBox .room-head-title{display:block!important;width:100%!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.mobile-play .RoomBox .product-title{display:flex;flex-wrap:wrap;gap:5px}
+.mobile-play .RoomBox .product-title h5{float:none;line-height:1.4}
+.mobile-play .RoomBox .room-head-mode{flex:1 1 35%;width:auto!important}
+.mobile-play .RoomBox .team-selector{display:flex;gap:6px;padding:5px 0 10px}
+.mobile-play .RoomBox .team-button{flex:1 1 0;padding:10px 0;margin:0;width:auto!important}
+.mobile-play .RoomBox .room-users{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.mobile-play #Middle .RoomBox .product-body{height:calc(100% - 70px)!important}
+.mobile-play #Middle .GameBox .product-body{padding:8px!important}
+.mobile-play #Middle .GameBox .game-head{min-height:155px}
+.mobile-play #Middle .GameBox .game-body:not(.cw) .game-user{width:auto!important;height:auto!important;min-height:52px}
+.mobile-play #Middle .GameBox .game-body:not(.cw) .game-user .game-user-name{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.mobile-play .GameBox .game-head .jjoriping{width:100%!important}
+.mobile-play .GameBox .game-head .jjoDisplayBar{box-sizing:content-box;width:calc(100% - 14px)!important}
+.mobile-play .GameBox .game-head .jjoDisplayBar > .graph{box-sizing:border-box;width:calc(100% - 10px);height:20px}
+.mobile-play .GameBox .game-head .jjoDisplayBar > .jjo-round-time{height:21px}
+.mobile-play .GameBox .game-head{position:relative}
+.mobile-play .GameBox .game-head .jjoriping:not(.cw){margin-top:22px}
+.mobile-play .GameBox .game-head .rounds:not(.cw){position:absolute;top:0;left:0;margin:0;color:#34493d;text-shadow:none;line-height:20px}
+.mobile-play .GameBox .rounds:not(.cw) .rounds-current{color:#826000}
+.mobile-play #Middle .GameBox .game-body.cw{position:static;top:auto;left:auto}
+.mobile-play[data-phase=for-gaming] #Middle > .RoomBox{display:none!important}
+.mobile-play #Middle .kkutu-menu #MobileMore[aria-expanded=true]:after{content:"닫기"}
+.mobile-play #Middle .kkutu-menu #MobileChat[aria-pressed=true]:after{content:"돌아가기"}
+.mobile-play #Middle .kkutu-menu #MobileUsers[aria-pressed=true]:after{content:"방 목록"}
+.mobile-play .dialog .dialog-body{max-width:100%;box-sizing:border-box}
+.mobile-play #Top .Menu{min-width:0!important}
+.mobile-play #Middle .kkutu-menu button#CommunityBtn{font-size:0!important}
+.mobile-play #Middle .kkutu-menu .mobile-info{display:none}
+.mobile-play[data-panel=more] #Middle .kkutu-menu .mobile-info{grid-column:1/-1;display:flex;justify-content:center;gap:16px;font-size:13px;color:#496355;padding:8px 0;order:9}
+.mobile-play .mobile-info a{text-decoration:underline}
+.mobile-play[data-panel=more] #Middle .kkutu-menu #MobileMore{order:10}
+.mobile-play #Middle .kkutu-menu button[data-label]{white-space:normal!important}
+.mobile-play #Middle .kkutu-menu button[data-label]:after{white-space:nowrap}
+.mobile-play #Middle .kkutu-menu button[data-label] i{pointer-events:none}
+.mobile-play #Middle .kkutu-menu button#MobileMore:focus-visible,.mobile-play #Middle .kkutu-menu button:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.mobile-portal #Middle{width:100%!important;max-width:580px;float:none;margin:0 auto!important;padding:52px 12px 12px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px}
+.mobile-portal #Middle .portal-side{float:none!important;margin:0!important;width:100%;display:flex;flex-direction:column;gap:12px}
+.mobile-portal #Middle .server-list-box{width:100%;float:none;margin:0;background:#244535;border-radius:15px;overflow:hidden;box-shadow:0 3px 10px #12332622}
+.mobile-portal #Middle .portal-link-grid{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;grid-auto-rows:46px}
+.mobile-portal #Middle .portal-link-grid a{width:100%;height:100%;font-size:14px}
+.mobile-portal #Middle .portal-link-grid br{display:none}
+.mobile-portal #Middle .portal-brand{display:flex;align-items:center;justify-content:center;flex-direction:column;padding:14px 0}
+.mobile-portal #Middle .portal-brand #holder{margin:0;color:#fff;text-shadow:0 1px 3px #1a3629}
+.mobile-portal #Middle .portal-brand #logo{display:block;margin:0;max-width:100%;height:auto}
+.mobile-portal .portal-dock{position:fixed;z-index:80;bottom:0;left:0;width:100%;display:flex;justify-content:center;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-sizing:border-box;background:#fff;box-shadow:0 -1px 8px #14362524}
+.mobile-portal .portal-dock a,.mobile-portal .portal-dock #game-start{float:none;display:flex;align-items:center;justify-content:center;width:auto;height:48px;flex:1;max-width:200px;background:#e7f0ea;color:#2a5a40;text-decoration:none;font-size:14px;font-weight:bold;border-radius:12px}
+.mobile-portal .portal-dock #game-start{background:#2f684c;color:#fff;flex:1.6}
+.mobile-portal #Bottom{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+.mobile-portal #Middle #kkutu-bulletin{display:block;margin:0}
+.mobile-portal #Middle #server-list .server-choice{min-height:40px}
+.mobile-portal #Middle #server-list .server-name{min-width:0}
+.mobile-portal #Middle #server-list .server-enter{min-height:38px}
+.mobile-portal #Middle .portal-side,.mobile-portal #Middle .portal-links{scroll-margin-top:48px}
+
+/* Keep recent messages in view while the game or lobby is open. */
+.mobile-play #Middle > .ChatBox > .product-body:has(#Chat .chat-item:not(hr)){
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 72px;
+    grid-template-rows:minmax(0,1fr) 44px;
+}
+.mobile-play:not([data-panel=chat]) #Middle:has(#Chat .chat-item:not(hr)){
+    --preview:clamp(48px,12dvh,88px);
+    padding-bottom:calc(var(--dock) + var(--field) + var(--preview) + 8px)!important;
+}
+.mobile-play:not([data-panel=chat]) #Middle > .ChatBox > .product-body:has(#Chat .chat-item:not(hr)){
+    height:calc(var(--field) + var(--preview))!important;
+}
+.mobile-play #Middle #Chat:has(.chat-item:not(hr)){
+    display:block!important;
+    grid-column:1/-1;
+    height:100%!important;
+    min-height:0;
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:0 4px;
+}
+.mobile-play #Chat .chat-item:not(hr){
+    display:grid;
+    grid-template-columns:minmax(0,auto) minmax(0,1fr);
+    gap:6px;
+    align-items:start;
+    font-size:14px;
+    line-height:1.45;
+    color:#213a2d;
+    background:#fff;
+    padding:4px;
+}
+.mobile-play #Chat .chat-head{width:auto;max-width:94px;margin:0;text-align:left}
+.mobile-play #Chat .chat-body{width:auto;overflow-wrap:anywhere;white-space:pre-wrap}
+.mobile-play #Chat .chat-stamp{display:none}
+.mobile-play[data-panel=chat] #Middle > .ChatBox > .product-body{height:calc(100% - 44px)!important}
+.mobile-play #FirstNicknameDiag{
+    position:fixed!important;
+    top:calc(var(--screen-top,0px) + var(--screen-height,100dvh) / 2)!important;
+    left:50%!important;
+    transform:translate(-50%,-50%)!important;
+    margin:0!important;
+    height:auto!important;
+    width:min(360px,calc(100vw - 16px))!important;
+    box-sizing:border-box;
+    padding:10px!important;
+    z-index:110!important;
+}
+.mobile-play #FirstNicknameDiag .dialog-body{height:auto!important;overflow:visible!important;display:grid;gap:6px;width:100%!important}
+.mobile-play #FirstNicknameDiag .dialog-bar{width:100%!important;height:auto!important;margin:0!important;box-sizing:border-box}
+.mobile-play #FirstNicknameDiag h4,.mobile-play #FirstNicknameDiag h5{height:auto!important;line-height:1.45!important}
+.mobile-play #first-nickname{width:100%!important;height:42px!important;margin:0!important}
+.mobile-play #first-nickname-ok{margin:0!important;box-sizing:border-box}
+.mobile-play .GameBox .history-holder:has(.history-item){
+    display:block!important;
+    width:100%!important;
+    height:auto!important;
+    margin-top:8px;
+    overflow:visible;
+    clear:both;
+}
+.mobile-play .GameBox .history{display:flex;height:auto;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.mobile-play .GameBox .history-item{
+    flex:0 0 auto;
+    max-width:85%;
+    width:auto!important;
+    height:auto!important;
+    min-height:36px;
+    padding:8px 12px;
+    margin:0;
+    font-size:14px;
+    background:#354c3e;
+    box-sizing:border-box;
+    cursor:pointer;
+}
+.mobile-play .GameBox .history-item[aria-expanded=true]{background:#286e4a}
+.mobile-play .GameBox .history-item .history-mean{display:none}
+.mobile-play .GameBox .mobile-definition{
+    width:100%;
+    box-sizing:border-box;
+    padding:10px;
+    margin-top:6px;
+    border-radius:10px;
+    background:#eff5ee;
+    color:#263e30;
+    font-size:14px;
+    line-height:1.5;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    max-height:140px;
+    overflow-y:auto;
+}
+.mobile-play .GameBox .mobile-definition .history-mean{font-size:14px;color:inherit;white-space:normal;overflow:visible}
+.mobile-play .GameBox .mobile-definition .word-m2-head,.mobile-play .GameBox .mobile-definition .word-m3-head{color:#2b6349}
+.mobile-play .GameBox .mobile-definition[hidden]{display:none}
+.mobile-play .p112-history-details{display:none!important}
+.mobile-play #Chat hr:only-child{display:none}

@@ -73,6 +73,8 @@ Server.use(function(req, res, next){
 	}
 	next();
 });
+// Preserve old bookmarks. The browser carries the original fragment through the redirect.
+Server.get('/tos.html', function(req, res){ res.redirect(302, '/legal/agreement'); });
 Server.use(Express.static(__dirname + "/public"));
 Server.use(Parser.urlencoded({ extended: true }));
 // Federation v2 uses signed JSON peer requests. It remains inert unless
@@ -293,6 +295,7 @@ require('../federation/mount').install(Server, DB);
 ROUTES.forEach(function(v){
 	require(`./routes/${v}`).run(Server, WebInit.page);
 });
+require('./routes/wordportal').run(Server, WebInit.page);
 Server.get("/", function(req, res){
 	var server = req.query.server;
 	var wantsGame = (server !== undefined && Const.MAIN_PORTS[server]);
@@ -399,5 +402,12 @@ Server.get("/servers", function(req, res){
 //볕뉘 수정 구문 삭제(274~353)
 
 Server.get("/legal/:page", function(req, res){
-	page(req, res, "legal/"+req.params.page);
+	const titles = {
+        agreement: '서비스 이용약관',
+        privacy: '개인정보 처리방침',
+        copyright: '저작권 안내',
+        'word-sources': '단어 출처 안내'
+    };
+    if (!Object.prototype.hasOwnProperty.call(titles, req.params.page)) return res.sendStatus(404);
+    page(req, res, "legal/"+req.params.page, { heading: titles[req.params.page] });
 });

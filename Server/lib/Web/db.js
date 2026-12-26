@@ -66,6 +66,7 @@ Pub.ready = function(isPub){
 			var mainAgent = new Collection.Agent("Postgres", pgMain);
 			
 			var DB = exports;
+			DB.boardQuery = (sql, params) => Pg.query(sql, params);
 			var i;
 			
 			DB.kkutu = {};

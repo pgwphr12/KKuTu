@@ -1,0 +1,35 @@
+include ../module
+
+doctype html
+html(lang='ko')
+  head
+    meta(charset='utf-8')
+    meta(name='viewport',content='width=device-width, initial-scale=1')
+    title= heading + ' - 파얼끄투'
+    link(rel='stylesheet',href='/css/style.css')
+    link(rel='stylesheet',href='/css/fa.css')
+    link(rel='stylesheet',href='/css/p112_tailwind_font.css?v=112d-safe-20261206-2')
+    link(rel='stylesheet',href='/css/p112_servernav_blue.css?v=20261108b')
+    link(rel='stylesheet',href='/css/legal-pages.css?v=2')
+    script(src='/js/jquery.js')
+    script(src='/language/portal/'+lang)
+    script(src='/js/global.min.js?v=116-ui2')
+    if page === 'legal/agreement'
+      script.
+        if (location.hash === '#privacy') location.replace('/legal/privacy');
+  body
+    header#Top
+      - MENU[0].href = '/'
+      - const account = SESSION && SESSION.profile
+      - SESSION = {profile: account && account.token ? {token: true, title: account.title || account.name} : null}
+      +Menu()
+    main
+      nav.legal-tabs(aria-label='이용 안내')
+        - const pages = {agreement:'이용약관', privacy:'개인정보 처리방침', copyright:'저작권 안내', 'word-sources':'단어 출처 안내'}
+        each label, name in pages
+          a(href='/legal/'+name,aria-current=page==='legal/'+name?'page':undefined)= label
+      article
+        h1= heading
+        block content
+    footer
+      a(href='/') 메인 화면으로 돌아가기

@@ -56,7 +56,7 @@
 					count = LIST[j];
 					// JSON의 null(오프라인)을 0명 서버로 잘못 선택하지 않는다.
 					if(typeof count === 'number' && isFinite(count) && count >= 0 && count < i * LIMIT){
-						window.location.assign("/?server=" + j);
+						window.location.assign("/?server=" + j + (document.documentElement.classList.contains("mobile-portal") ? "&mob=1" : ""));
 						return false;
 					}
 				}
@@ -108,7 +108,7 @@
 				);
 				if (status != "x") $e.on('click', function (e) {
 					e.preventDefault();
-							window.location.assign("/?server=" + i);
+							window.location.assign("/?server=" + i + (document.documentElement.classList.contains("mobile-portal") ? "&mob=1" : ""));
 				}); else $e.children(".server-enter").html("-");
 			});
 			$stage.total.html("&nbsp;" + L['TOTAL'] + " " + sum + L['MN']);

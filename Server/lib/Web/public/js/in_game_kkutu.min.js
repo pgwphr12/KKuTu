@@ -228,6 +228,7 @@ function kkutuFetchBankSound(pack, def, callback){
 	var req = new XMLHttpRequest();
 	var completed = false;
 	var url = pack.path + def.file;
+    if(def.key === 'knockout') url += '?v=light1';
 
 	function finish(sound){
 		if(completed) return;
@@ -1122,7 +1123,9 @@ $(document).ready(function(){
 	$stage.chatBtn.on('click', function(e){
 		checkInput();
 		
-		var value = (mobile && $stage.game.here.is(':visible'))
+		var mobileInput = mobile && window.kkutuMobileInput && window.kkutuMobileInput();
+        if(mobileInput && mobileInput.draft && !mobileInput.ready) return;
+        var value = (mobileInput ? mobileInput.draft : (mobile && $stage.game.here.is(':visible')))
 			? $stage.game.hereText.val()
 			: $stage.talk.val();
 		if(!value) return;
@@ -1136,18 +1139,22 @@ $(document).ready(function(){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
 		}else{
-			if($stage.game.here.is(":visible") || $data._relay){
+			if(mobileInput ? mobileInput.draft : ($stage.game.here.is(":visible") || $data._relay)){
 				o.relay = true;
 			}
 			send('talk', o);
 		}
-		if($data._whisper){
+		if(mobileInput && mobileInput.draft){
+            $stage.game.hereText.val("");
+            return;
+        }
+        if($data._whisper){
 			$stage.talk.val("/e " + $data._whisper + " ");
 			delete $data._whisper;
 		}else{
 			$stage.talk.val("");
 		}
-		$stage.game.hereText.val("");
+		if(!mobileInput) $stage.game.hereText.val("");
 	}).hotkey($stage.talk, 13).hotkey($stage.game.hereText, 13);
 	$("#cw-q-input").on('keydown', function(e){
 		if(e.keyCode == 13){
@@ -1187,7 +1194,7 @@ $(document).ready(function(){
 		mobile || $stage.talk.focus();
 	});
 	$stage.talk.on('keyup', function(e){
-		$stage.game.hereText.val($stage.talk.val());
+		if(!mobile) $stage.game.hereText.val($stage.talk.val());
 	});
 	$(window).on('beforeunload', function(e){
 		if($data.room) return L['sureExit'];
@@ -1307,6 +1314,7 @@ $(document).ready(function(){
 		$stage.dialog.quick.hide();
 		
 		$data.typeRoom = 'enter';
+        updateGameOptions(RULE[MODE[$('#room-mode').val()]].opts, 'room');
 		showDialog($d = $stage.dialog.room);
 		$d.find(".dialog-title").html(L['newRoom']);
 	});
@@ -1334,7 +1342,10 @@ $(document).ready(function(){
 		
 		for(i in OPTIONS){
 			k = OPTIONS[i].name.toLowerCase();
-			if(opts.indexOf(i) == -1) $("#" + prefix + "-" + k + "-panel").hide();
+			if(prefix === 'room' && k === 'noguest' && $data.guest){
+                $("#room-noguest").prop('checked', false);
+                $("#room-noguest-panel").hide();
+            }else if(opts.indexOf(i) == -1) $("#" + prefix + "-" + k + "-panel").hide();
 			else $("#" + prefix + "-" + k + "-panel").show();
 		}
 	}
@@ -1619,7 +1630,7 @@ $(document).ready(function(){
 		};
 		for(i in OPTIONS){
 			k = OPTIONS[i].name.toLowerCase();
-			opts[k] = $("#room-" + k).is(':checked');
+			opts[k] = !(k === 'noguest' && $data.guest) && $('#room-' + k).is(':checked');
 		}
 		send($data.typeRoom, {
 			title: $("#room-title").val().trim() || $("#room-title").attr('placeholder').trim(),
@@ -2068,8 +2079,7 @@ $lib.Classic.turnStart = function(data){
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
 		if(data.id == $data.id){
-			if(mobile) $stage.game.hereText.val("").focus();
-			else $stage.talk.focus();
+			if(!mobile) $stage.talk.focus();
 		}
 	}
 	$stage.game.items.html($data.mission = data.mission);
@@ -2188,8 +2198,7 @@ $lib.Free.turnStart = function(data){
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? 'block' : 'none');
 		if(data.id == $data.id){
-			if(mobile) $stage.game.hereText.val('').focus();
-			else $stage.talk.focus();
+			if(!mobile) $stage.talk.focus();
 		}
 	}
 	$stage.game.items.html($data.mission = data.mission);
@@ -2481,7 +2490,8 @@ $lib.Crossword.onBar = function(e){
 	$stage.game.cwcmd.css('opacity', 1);
 	$data._sel = [ $data.selectedRound - 1, pos[0], pos[1], pos[2] ];
 	$(".cw-q-head").html(L[vert ? 'cwVert' : 'cwHorz'] + data.len + L['cwL']);
-	$("#cw-q-input").val("").focus();
+	$("#cw-q-input").val("");
+    if(!mobile) $("#cw-q-input").focus();
 	$(".cw-q-body").html(processWord("★", data.mean, data.theme, data.type.split(',')));
 };
 $lib.Crossword.turnStart = function(data, spec){
@@ -2575,8 +2585,7 @@ $lib.Typing.spaceOff = function(){
 $lib.Typing.turnStart = function(data){
 	if(!$data._spectate){
 		$stage.game.here.show();
-		if(mobile) $stage.game.hereText.val("").focus();
-		else $stage.talk.val("").focus();
+		if(!mobile) $stage.talk.val("").focus();
 		$lib.Typing.spaceOn();
 	}
 	ws.onmessage = _onMessage;
@@ -2681,8 +2690,7 @@ $lib.Hunmin.turnStart = function(data){
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
 		if(data.id == $data.id){
-			if(mobile) $stage.game.hereText.val("").focus();
-			else $stage.talk.focus();
+			if(!mobile) $stage.talk.focus();
 		}
 	}
 	$stage.game.items.html($data.mission = data.mission);
@@ -2790,8 +2798,7 @@ $lib.Daneo.turnStart = function(data){
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
 		if(data.id == $data.id){
-			if(mobile) $stage.game.hereText.val("").focus();
-			else $stage.talk.focus();
+			if(!mobile) $stage.talk.focus();
 		}
 	}
 	$stage.game.items.html($data.mission = data.mission);
@@ -3264,7 +3271,7 @@ async function checkAge(){
 		}
 	}
 }
-async // 게스트는 서버에서 내려 준 고정 제목만 선택 가능합니다. 일반 사용자는 입력창 유지.
+// 게스트는 서버에서 내려 준 고정 제목만 선택 가능합니다. 일반 사용자는 입력창 유지.
 function p111bApplyGuestTitles(titles){
     if(!$data.guest || !Array.isArray(titles) || !titles.length) return;
     var $old = $("#room-title"), $select = $("<select>").attr('id','room-title');
@@ -3504,7 +3511,7 @@ async function onMessage(data){
 			route("turnHint", data);
 			break;
 		case 'freeWordInfo':
-            if($data.room && MODE[$data.room.mode] == 'XBB') $lib.Free.wordInfo(data);
+            if($data.room && RULE[MODE[$data.room.mode]].rule === 'Free') $lib.Free.wordInfo(data);
             break;
 		case 'turnEnd':
 			data.score = Number(data.score);
@@ -3985,6 +3992,7 @@ function updateUI(myRoom, refresh){
 	$data._only = only;
 	setLocation($data.place);
 	$(".kkutu-menu ."+only).show();
+    if(mobile && window.kkutuMobileUI) window.kkutuMobileUI(only);
 }
 function animModified(cls){
 	$(cls).addClass("room-head-modified");
@@ -5526,7 +5534,7 @@ function vibrate(level){
 function pushDisplay(text, mean, theme, wc, freeWordSerial, knockout){
 	var len;
 	var mode = MODE[$data.room.mode];
-	var isFreeDisplay = mode == "XBB";
+	var isFreeDisplay = RULE[mode].rule === 'Free';
 	var freeDisplayGeneration = 0;
 	if(isFreeDisplay){
 		freeDisplayGeneration = $data._freeDisplayGeneration = ($data._freeDisplayGeneration || 0) + 1;
@@ -5535,7 +5543,7 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial, knockout){
 		return isFreeDisplay && freeDisplayGeneration != $data._freeDisplayGeneration;
 	}
 	// Unknown Word는 사전에 없는 임의 문자열을 허용하므로 HTML 메타문자를 전각으로 표시해 삽입을 막는다.
-	if($data.room && (($data.room.opts && $data.room.opts.unknown) || MODE[$data.room.mode] == "XBB")){
+	if($data.room && (($data.room.opts && $data.room.opts.unknown) || isFreeDisplay)){
 		text = String(text).replace(/&/g, "＆").replace(/</g, "＜").replace(/>/g, "＞");
 	}
 	var originalText = text;

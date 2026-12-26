@@ -1293,7 +1293,7 @@ exports.Room = function(room, channel){
 				if(rw.money > 10) rw.money = 10;
 			}
 			// 바보 모드는 게임 내 점수와 별개로 경험치/핑 보상은 항상 0이다.
-			if(Const.GAME_TYPE[my.mode] == "XBB"){
+			if(my.rule.rule === "Free"){
 				rw.score = 0;
 				rw.money = 0;
 			}

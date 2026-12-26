@@ -44,8 +44,9 @@ block JS
 	script(type='text/javascript', src='/js/p112_room_rules.js?v=116-ui2')
 	script(type='text/javascript', src='/js/p111b_game_notice.js?v=111b3')
 	script(type='text/javascript', src='/js/p112_high_refresh_fx.js?v=1121')
-	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=116-beat2')
-	script(type='text/javascript', src='/js/p112_kkutu3_word_motion.js?v=112k3w3')
+	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=117-mobile2')
+	script(type='text/javascript', src='/js/mobile-ui.js?v=3')
+	script(type='text/javascript', src='/js/p112_kkutu3_word_motion.js?v=117-shut7')
 	script(type='text/javascript', src='/js/p112_turn_hint_grid.js?v=112h1')
 	script(src='https://www.google.com/recaptcha/api.js')
 	
@@ -54,12 +55,13 @@ block CSS
 	link(rel='stylesheet', href='/css/modern_kkutu.css?v=112d-joined-20261207-3')
 	link(rel='stylesheet', href='/css/p112_high_refresh.css?v=1121')
 	link(rel='stylesheet', href='/css/p112_smooth_clock_label.css?v=112hz1')
-	link(rel='stylesheet', href='/css/p112_kkutu3_word_motion.css?v=112k3w2')
+	link(rel='stylesheet', href='/css/p112_kkutu3_word_motion.css?v=117-shut7')
 	link(rel='stylesheet', href='/css/p112_turn_hint_grid.css?v=112h1')
 	link(rel='stylesheet', href='/css/p111b_settings_ui.css?v=111b6')
 	link(rel='stylesheet', href='/css/p111b_game_notice.css?v=111b5')
 	link(rel='stylesheet', href='/css/p111b_room_quick_ui.css?v=111b3')
 	link(rel='stylesheet', href='/css/p111b_horizontal_ui.css?v=111b4')
+	link(rel='stylesheet',href='/css/mobile-ui.css?v=6')
 	
 block Jungle
 	span#PUBLIC= PUBLIC ? "true" : undefined
@@ -103,6 +105,13 @@ block Middle
 		button#ExitBtn.for-master.for-normal.for-gaming(style='display: none; background-color: #FFADAD;'): +FA('times')
 		button#ReplayBtn.for-lobby(style='display: none; background-color: #D9FF82;'): +FA('video-camera')
 		button#LeaderboardBtn.for-lobby(style='display: none; background-color: #FFADD3;'): +FA('trophy')
+		button#MobileUsers(aria-label='접속자',data-label='접속자',aria-pressed='false'): +FA('users')
+		button#MobileChat(aria-label='채팅',data-label='채팅',aria-pressed='false'): +FA('comment')
+		button#MobileMore(aria-label='더보기',data-label='더보기',aria-expanded='false'): +FA('ellipsis-h')
+		div.mobile-info
+			a(href='/?mob=1') 메인 화면
+			a(href='/?server=0&pc=true') PC 버전
+			a(href='/legal/word-sources') 단어 출처
 	+Dialog('FirstNicknameDiag', 360, 165, '게임 닉네임 설정', true)
 		div.dialog-bar(style='height: 46px;')
 			h4(style='width: 100%; height: 42px; padding: 6px 10px; box-sizing: border-box; text-align: left; line-height: 18px;') 게임내에서 사용될 닉네임을 정해주세요.

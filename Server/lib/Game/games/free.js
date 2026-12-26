@@ -31,7 +31,7 @@ exports.roundReady = function(){
     my.game.chain = [];
 
     if(my.game.round <= my.round){
-        if(my.opts.mission) my.game.mission = getMission();
+        if(my.opts.mission) my.game.mission = getMission(my.rule.lang);
         else delete my.game.mission;
 
         my.byMaster('roundReady', {
@@ -124,7 +124,10 @@ exports.submit = function(client, text){
         return client.publish('turnError', { code: 404, value: text }, true);
     }
 
-    // XBB는 DB 검사, 끝말 검사, 중복 검사를 하지 않는다.
+    if(!acceptsLanguage(my.rule.lang, text)){
+        return client.publish('turnError', { code: my.rule.lang === 'ko' ? 489 : 490, value: text }, true);
+    }
+    // Free modes allow invented words and repetitions.
     my.game.loading = false;
     my.game.late = true;
     clearTimeout(my.game.turnTimer);
@@ -153,7 +156,7 @@ exports.submit = function(client, text){
     }, true);
 
     if(my.game.mission === true){
-        my.game.mission = getMission();
+        my.game.mission = getMission(my.rule.lang);
     }
     // 아무거나(XBB)는 어떤 문자열이든 정답으로 인정한다.
     // 뜻 조회는 별도의 비동기 요청으로 처리해 정답 판정과 다음 턴을 막지 않는다.
@@ -161,7 +164,7 @@ exports.submit = function(client, text){
     if(!DB || !DB.kkutu || text.length > 256) return;
     // XBB의 my.rule.lang은 'etc'이므로 DB.kkutu['etc']를 조회하면 안 된다.
     // 영문 입력은 en 우선(없으면 ko), 나머지는 ko를 조회한다.
-    var firstLang = /^[A-Za-z]+$/.test(text) && DB.kkutu.en ? 'en' : 'ko';
+    var firstLang = my.rule.lang === 'etc' ? (/^[A-Za-z]+$/.test(text) && DB.kkutu.en ? 'en' : 'ko') : my.rule.lang;
     function lookupWord(lang){
         var collection = DB.kkutu[lang];
         if(!collection) return;
@@ -174,7 +177,7 @@ exports.submit = function(client, text){
                 // The &2 flag means injeong; never change the DB value here.
                 if(doc && !theme && (Number(doc.flag || 0) & 2) === 2) theme = 'IJG';
                 var hasMeaning = !!(doc && hasRealMeaning(doc.mean));
-                if((!doc || (!hasMeaning && !theme)) && lang === 'en' && DB.kkutu.ko){
+                if((!doc || (!hasMeaning && !theme)) && my.rule.lang === 'etc' && lang === 'en' && DB.kkutu.ko){
                     return lookupWord('ko');
                 }
                 // Free mode accepts arbitrary input, but sends extra details
@@ -196,6 +199,11 @@ exports.submit = function(client, text){
     lookupWord(firstLang);
 };
 
+function acceptsLanguage(lang, text){
+    if(lang === 'ko') return /^[가-힣ㄱ-ㅎㅏ-ㅣ\s]+$/.test(text);
+    if(lang === 'en') return /^[A-Za-z\s]+$/.test(text);
+    return true;
+}
 function hasRealMeaning(mean){
     if(typeof mean !== 'string') return false;
     // DB에서 사용하던 빈 뜻 표기: ＂1＂ 및 ＂1＂［1］（1）.
@@ -229,7 +237,7 @@ exports.readyRobot = function(robot){
     var my = this;
     var level = Math.max(0, Math.min(4, robot.level || 0));
     var delay = ROBOT_START_DELAY[level];
-    var pool = Const.MISSION_XBB;
+    var pool = missionPool(my.rule.lang);
     var len;
 
     switch(level){
@@ -264,7 +272,7 @@ exports.readyRobot = function(robot){
         my.game.robotTimer = setTimeout(my.turnRobot, Math.max(15, delay), robot, text);
     }
 
-    if(Math.random() >= 0.5 || !DB || !DB.kkutu || !DB.kkutu.ko){
+    if(my.rule.lang === 'en' || Math.random() >= 0.5 || !DB || !DB.kkutu || !DB.kkutu.ko){
         finish(invented);
         return;
     }
@@ -280,7 +288,7 @@ exports.readyRobot = function(robot){
                 if(!Array.isArray(rows)) return finish(invented);
                 var candidates = rows.filter(function(doc){
                     return doc && typeof doc._id === 'string' &&
-                        doc._id.length >= 2 && doc._id.length <= 100 &&
+                        doc._id.length >= 2 && doc._id.length <= 100 && acceptsLanguage(my.rule.lang, doc._id) &&
                         !/[\uD800-\uDFFF]/.test(doc._id);
                 });
                 if(!candidates.length) return finish(invented);
@@ -297,8 +305,12 @@ exports.readyRobot = function(robot){
     }
 };
 
-function getMission(){
-    return Const.MISSION_XBB[Math.floor(Math.random() * Const.MISSION_XBB.length)];
+function missionPool(lang){
+    return lang === 'etc' ? Const.MISSION_XBB : Const['MISSION_' + lang];
+}
+function getMission(lang){
+    var pool = missionPool(lang);
+    return pool[Math.floor(Math.random() * pool.length)];
 }
 function escapeRegExp(v){
     return String(v).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

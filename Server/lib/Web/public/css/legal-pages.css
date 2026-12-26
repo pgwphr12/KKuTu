@@ -1,0 +1,29 @@
+*{box-sizing:border-box}
+body{min-width:0;margin:0;background:#edf2eb url('/img/bg/def.png') center/cover fixed;color:#27372b;font:15px/1.7 "Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+#Top{position:relative;height:auto;min-height:30px}
+#Top .Menu{display:flex;align-items:flex-start;min-width:0;flex-wrap:wrap;line-height:normal}
+#Top .Menu #account{margin-left:auto}
+#Top .Menu #account-info{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#Top .Menu .menu-servernav[open]{height:auto}
+#Top .Menu .menu-servernav-panel{position:static}
+#Top .Menu .menu-servernav[open] .menu-servernav-panel{max-width:calc(100vw - 110px)}
+@media(max-width:420px){#Top .Menu #account-info{width:60px}}
+main,footer{width:min(100% - 32px,1000px);margin:24px auto}
+.legal-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.legal-tabs a{display:flex;align-items:center;justify-content:center;padding:10px 6px;text-align:center;background:#f7faf5;border:1px solid #b8cbb0;border-radius:9px;color:#35572c;font-weight:700;text-decoration:none}
+.legal-tabs a:hover{background:#e3efdc}
+.legal-tabs a[aria-current=page]{background:#4f7d3b;color:white;border-color:#4f7d3b}
+article{background:#fff;border:1px solid #d2dfcc;border-radius:12px;padding:clamp(18px,4vw,36px);box-shadow:0 3px 9px #17291010}
+h1{font-size:clamp(21px,3vw,27px);margin:0 0 20px;color:#3c6630;border-bottom:2px solid #e0e9dc;padding-bottom:12px;line-height:1.45}
+h3{font-size:17px;color:#3c6630;margin:24px 0 5px}
+p,ul{margin:8px 0}
+ul{padding-left:22px}
+article a,footer a{color:#255d91;text-underline-offset:3px}
+main a:focus-visible,footer a:focus-visible{outline:3px solid #164779;outline-offset:2px}
+.legal-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.legal-table th,.legal-table td{padding:9px 12px;border:1px solid #cfdbca;text-align:left;vertical-align:top}
+.legal-table th{background:#edf4e9;color:#365d2c}
+.legal-table th:first-child{width:42%}
+footer{text-align:center}
+footer a{display:inline-block;padding:8px 10px;border-radius:8px;background:#fff}
+@media(max-width:660px){body{font-size:14px}main,footer{width:calc(100% - 20px);margin:14px auto}.legal-tabs{grid-template-columns:1fr 1fr}.legal-table th,.legal-table td{padding:7px 6px}article{padding:16px}}

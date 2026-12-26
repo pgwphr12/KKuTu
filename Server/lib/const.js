@@ -206,6 +206,10 @@ exports.RULE = {
 	}
 };
 exports.RULE.KKU = { ...exports.RULE.KSH, opts: exports.RULE.KSH.opts.slice() };
+// Append modes so previous room and record IDs stay stable.
+for (const [code, lang] of [['KBB','ko'], ['EBB','en']]) {
+    exports.RULE[code] = { ...exports.RULE.XBB, lang, opts: exports.RULE.XBB.opts.slice() };
+}
 // Room admission options apply to every mode; stack-kill protection only to word chains.
 Object.keys(exports.RULE).forEach(function(key){
     var rule = exports.RULE[key];

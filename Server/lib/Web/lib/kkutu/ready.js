@@ -178,7 +178,7 @@ $(document).ready(function(){
 		{ key: "missing", value: "/media/kkutu/missing.mp3" },
 		{ key: "mission", value: "/media/kkutu/mission.mp3" },
 		{ key: "kung", value: "/media/kkutu/kung.mp3" },
-        { key: "knockout", value: "/media/kkutu/knockout-impact.mp3" },
+        { key: "knockout", value: "/media/kkutu/knockout-impact.mp3?v=light1" },
 		{ key: "horr", value: "/media/kkutu/horr.mp3" },
 	];
 	for(i=0; i<=10; i++) $data._soundList.push(
@@ -277,7 +277,9 @@ $(document).ready(function(){
 	$stage.chatBtn.on('click', function(e){
 		checkInput();
 		
-		var value = (mobile && $stage.game.here.is(':visible'))
+		var mobileInput = mobile && window.kkutuMobileInput && window.kkutuMobileInput();
+        if(mobileInput && mobileInput.draft && !mobileInput.ready) return;
+        var value = (mobileInput ? mobileInput.draft : (mobile && $stage.game.here.is(':visible')))
 			? $stage.game.hereText.val()
 			: $stage.talk.val();
 		if(!value) return;
@@ -290,18 +292,22 @@ $(document).ready(function(){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
 		}else{
-			if($stage.game.here.is(":visible") || $data._relay){
+			if(mobileInput ? mobileInput.draft : ($stage.game.here.is(":visible") || $data._relay)){
 				o.relay = true;
 			}
 			send('talk', o);
 		}
-		if($data._whisper){
+		if(mobileInput && mobileInput.draft){
+            $stage.game.hereText.val("");
+            return;
+        }
+        if($data._whisper){
 			$stage.talk.val("/e " + $data._whisper + " ");
 			delete $data._whisper;
 		}else{
 			$stage.talk.val("");
 		}
-		$stage.game.hereText.val("");
+		if(!mobileInput) $stage.game.hereText.val("");
 	}).hotkey($stage.talk, 13).hotkey($stage.game.hereText, 13);
 	$("#cw-q-input").on('keydown', function(e){
 		if(e.keyCode == 13){
@@ -341,7 +347,7 @@ $(document).ready(function(){
 		mobile || $stage.talk.focus();
 	});
 	$stage.talk.on('keyup', function(e){
-		$stage.game.hereText.val($stage.talk.val());
+		if(!mobile) $stage.game.hereText.val($stage.talk.val());
 	});
 	$(window).on('beforeunload', function(e){
 		if($data.room) return L['sureExit'];
@@ -399,6 +405,7 @@ $(document).ready(function(){
 		$stage.dialog.quick.hide();
 		
 		$data.typeRoom = 'enter';
+        updateGameOptions(RULE[MODE[$('#room-mode').val()]].opts, 'room');
 		showDialog($d = $stage.dialog.room);
 		$d.find(".dialog-title").html(L['newRoom']);
 	});
@@ -426,7 +433,10 @@ $(document).ready(function(){
 		
 		for(i in OPTIONS){
 			k = OPTIONS[i].name.toLowerCase();
-			if(opts.indexOf(i) == -1) $("#" + prefix + "-" + k + "-panel").hide();
+			if(prefix === 'room' && k === 'noguest' && $data.guest){
+                $("#room-noguest").prop('checked', false);
+                $("#room-noguest-panel").hide();
+            }else if(opts.indexOf(i) == -1) $("#" + prefix + "-" + k + "-panel").hide();
 			else $("#" + prefix + "-" + k + "-panel").show();
 		}
 	}
@@ -673,7 +683,7 @@ $(document).ready(function(){
 		};
 		for(i in OPTIONS){
 			k = OPTIONS[i].name.toLowerCase();
-			opts[k] = $("#room-" + k).is(':checked');
+			opts[k] = !(k === 'noguest' && $data.guest) && $('#room-' + k).is(':checked');
 		}
 		send($data.typeRoom, {
 			title: $("#room-title").val().trim() || $("#room-title").attr('placeholder').trim(),

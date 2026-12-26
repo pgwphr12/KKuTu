@@ -67,8 +67,7 @@ $lib.Typing.spaceOff = function(){
 $lib.Typing.turnStart = function(data){
 	if(!$data._spectate){
 		$stage.game.here.show();
-		if(mobile) $stage.game.hereText.val("").focus();
-		else $stage.talk.val("").focus();
+		if(!mobile) $stage.talk.val("").focus();
 		$lib.Typing.spaceOn();
 	}
 	ws.onmessage = _onMessage;

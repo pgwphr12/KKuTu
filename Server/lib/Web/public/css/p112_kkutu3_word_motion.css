@@ -246,3 +246,73 @@
 @media(max-width: 600px){
  .p112-history-details { max-width: calc(100vw - 16px); font-size: 12px; }
 }
+
+/* All parts share the same jaw progress so the edge and timers never lag. */
+@property --k3-close {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+.jjoriping.p112-k3-word-motion.k3-shut:not(.cw) {
+    animation: k3Jaw 510ms linear;
+    --k3-rise: calc(var(--jaw-drop) * var(--k3-close));
+}
+@keyframes k3Jaw {
+    0%, 5% { --k3-close: 0; animation-timing-function: cubic-bezier(.45,0,.27,1); }
+    30%, 70% { --k3-close: 1; animation-timing-function: cubic-bezier(.25,0,.18,1); }
+    100% { --k3-close: 0; }
+}
+.jjoriping.k3-shut::before,
+.jjoriping.k3-shut::after {
+    content: "";
+    position: absolute;
+    z-index: 8;
+    top: var(--blink-y);
+    left: var(--blink-left);
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: linear-gradient(#111,#111) center / 17px 3px no-repeat, #deaf56;
+    pointer-events: none;
+    animation: k3Blink 510ms ease-in-out;
+}
+.jjoriping.k3-shut::after { left: var(--blink-right); }
+@keyframes k3Blink {
+    0%, 100% { opacity: 0; }
+    8%, 72% { opacity: 1; }
+    92% { opacity: .40; }
+}
+.jjoriping.k3-shut > .jjoDisplayBar {
+    clip-path: inset(0 0 var(--k3-rise) round 0 0 10px 10px);
+}
+.jjoriping.k3-shut > .jjoDisplayBar::before {
+    content: "";
+    position: absolute;
+    inset: auto -2px -2px;
+    height: 9px;
+    border: 2px solid #000;
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    background: #deaf56;
+    z-index: 5;
+    pointer-events: none;
+    translate: 0 calc(-1 * var(--k3-rise));
+}
+.jjoriping.k3-shut > .jjoDisplayBar > .graph {
+    transform-origin: bottom;
+    transform: translateY(calc(-1 * var(--k3-rise))) scaleY(calc(1 - .78 * var(--k3-close)));
+}
+.jjoriping.k3-shut > .jjoDisplayBar > .jjo-turn-time {
+    translate: 0 calc(16.38px * var(--k3-close));
+}
+.jjoriping.k3-shut .jjo-display {
+    opacity: clamp(0, calc(1.18 - var(--k3-close) * 1.7), 1);
+}
+
+.jjoriping.k3-shut > .jjoDisplayBar > .graph .graph-bar {
+    color: rgba(255,255,255,clamp(0,calc(1 - 4 * var(--k3-close)),1));
+    text-shadow: none;
+}
+.jjoriping.k3-shut .jjo-display {
+    translate: 0 calc(-6px * var(--k3-close));
+}
