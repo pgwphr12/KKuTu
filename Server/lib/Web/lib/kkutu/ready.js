@@ -346,8 +346,11 @@ $(document).ready(function(){
 	$stage.game.here.on('click', function(e){
 		mobile || $stage.talk.focus();
 	});
-	$stage.talk.on('keyup', function(e){
-		if(!mobile) $stage.game.hereText.val($stage.talk.val());
+	// Mirror native input events, including IME composition, paste and deletion.
+	$stage.talk.on('input compositionend', function(){
+		if(!mobile && $stage.game.hereText[0] && $stage.game.hereText[0].value !== this.value){
+			$stage.game.hereText[0].value = this.value;
+		}
 	});
 	$(window).on('beforeunload', function(e){
 		if($data.room) return L['sureExit'];

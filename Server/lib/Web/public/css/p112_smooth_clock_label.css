@@ -5,6 +5,7 @@
 .jjo-turn-time .graph-bar,
 .jjo-round-time .graph-bar {
     transition: none !important;
+    font-variant-numeric: tabular-nums;
 }
 /* Show the requested server stamp at the upper-right of the game. */
 .GameBox { position: relative; }

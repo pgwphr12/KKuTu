@@ -129,7 +129,8 @@ function startSmoothTurnTimer(){
         if(!timer.active || _peSmoothTurnTimer !== timer) return;
         var current = useFrame && typeof timestamp === 'number' ? timestamp : now();
         var elapsed = Math.max(0, current - timer.last);
-        timer.last = current;
+        timer.last = Math.max(current, timer.last);
+        // Paint both bars and their labels from the same display-frame timestamp.
         if(elapsed > 0) turnGoing(elapsed);
         if(timer.active && useFrame) timer.frame = window.requestAnimationFrame(frame);
     }

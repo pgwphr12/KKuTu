@@ -51,9 +51,9 @@ $lib.Jaqwi.turnGoing = function(elapsed){
 	elapsed = (typeof elapsed === 'number' && isFinite(elapsed)) ? Math.max(0, elapsed) : TICK;
 	$data._roundTime = Math.max(0, $data._roundTime - elapsed);
 	
-	tt = $data._spectate ? L['stat_spectate'] : ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
-	$rtb.width($data._roundTime/$data.room.time*0.1 + "%");
-	if($data._peRoundText !== tt){ $rtb.text(tt); $data._peRoundText = tt; }
+	tt = $data._spectate ? L['stat_spectate'] : ($data._roundTime*0.001).toFixed(3) + L['SECOND'];
+	$rtb[0].style.width = Math.min(100, $data._roundTime/$data.room.time*0.1) + "%";
+	if($data._peRoundText !== tt){ $rtb[0].textContent = tt; $data._peRoundText = tt; }
 		
 	if(!$rtb.hasClass("round-extreme")) if($data._roundTime <= $data._fastTime){
 		bRate = $data.bgm.currentTime / $data.bgm.duration;

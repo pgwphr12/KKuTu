@@ -71,12 +71,12 @@ $lib.Classic.turnGoing = function(elapsed){
 	$data._turnTime = Math.max(0, $data._turnTime - elapsed);
 	$data._roundTime = Math.max(0, $data._roundTime - elapsed);
 	
-	$stage.game.turnBar.width($data._timePercent());
-	$stage.game.roundBar.width($data._roundTime/$data.room.time*0.1 + "%");
-	var turnText = ($data._turnTime*0.001).toFixed(1) + L['SECOND'];
-	var roundText = ($data._roundTime*0.001).toFixed(1) + L['SECOND'];
-	if($data._peTurnText !== turnText){ $stage.game.turnBar.text(turnText); $data._peTurnText = turnText; }
-	if($data._peRoundText !== roundText){ $stage.game.roundBar.text(roundText); $data._peRoundText = roundText; }
+	$stage.game.turnBar[0].style.width = $data._timePercent();
+	$stage.game.roundBar[0].style.width = Math.min(100, $data._roundTime/$data.room.time*0.1) + "%";
+	var turnText = ($data._turnTime*0.001).toFixed(3) + L['SECOND'];
+	var roundText = ($data._roundTime*0.001).toFixed(3) + L['SECOND'];
+	if($data._peTurnText !== turnText){ $stage.game.turnBar[0].textContent = turnText; $data._peTurnText = turnText; }
+	if($data._peRoundText !== roundText){ $stage.game.roundBar[0].textContent = roundText; $data._peRoundText = roundText; }
 	
 	if(!$stage.game.roundBar.hasClass("round-extreme")) if($data._roundTime <= 5000) $stage.game.roundBar.addClass("round-extreme");
 };
