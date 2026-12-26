@@ -1723,7 +1723,7 @@ function requestProfile(id){
 		);
 	if(o.robot){
 		$stage.dialog.profileLevel.show();
-		$stage.dialog.profileLevel.prop('disabled', $data.id != $data.room.master);
+		$stage.dialog.profileLevel.prop('disabled', $data.id != $data.room.master || $data.room.gaming);
 		$("#profile-place").html($data.room.id + L['roomNumber']);
 	}else{
 		$stage.dialog.profileLevel.hide();
@@ -2523,7 +2523,7 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial, knockout){
 					.animate({ 'font-size': 20 }, tick);
 			}, i * tick * 2, i);
 		}
-		addTimeout(pushHistory, tick * 4, originalText, mean, theme, wc);
+		addTimeout(pushHistory, tick * 4, originalText, mean, theme, wc, freeWordSerial);
 		if(!isKKT) playSound(kkt);
 	}, sg);
 }
@@ -2539,7 +2539,7 @@ function pushHint(hint){
 	if(!mobile) $obj.width(0).animate({ width: 215 });
 	global.expl($obj);
 }
-function pushHistory(text, mean, theme, wc){
+function pushHistory(text, mean, theme, wc, freeWordSerial){
 	var $v, $w, $x;
 	var wcs = wc ? wc.split(',') : [], wd = {};
 	var val;
@@ -2548,7 +2548,7 @@ function pushHistory(text, mean, theme, wc){
 		.addClass("ellipse history-item")
 		.width(0)
 		.animate({ width: 200 })
-		.html(text)
+		.text(badWords(text))
 	);
 	$w = $stage.game.history.children();
 	if($w.length > 6){
@@ -2571,7 +2571,7 @@ function pushHistory(text, mean, theme, wc){
 	global.expl($v);
 }
 function processNormal(word, mean){
-	return $("<label>").addClass("word").html(mean);
+	return $("<label>").addClass("word").text(mean || "");
 }
 function processWord(word, _mean, _theme, _wcs){
 	if(!_mean || _mean.indexOf("＂") == -1) return processNormal(word, _mean);
@@ -2616,7 +2616,7 @@ function processWord(word, _mean, _theme, _wcs){
 				var _t = tl.shift();
 				
 				if(m2s) $m3.append($("<label>").addClass("word-head word-m3-head").html(x3 + 1));
-				if(_t) $m3.append($("<label>").addClass("word-theme").html(_t));
+				if(_t) $m3.append($("<label>").addClass("word-theme").text(_t));
 				$m3.append($("<label>").addClass("word-m3-body").html(formMean(m3)));
 				
 				$m2.append($m3);
@@ -2635,7 +2635,7 @@ function processWord(word, _mean, _theme, _wcs){
 		if($extra.children().length) $R.append($extra);
 	}
 	function formMean(v){
-		return v.replace(/\$\$[^\$]+\$\$/g, function(item){
+		return $("<span>").text(v).html().replace(/\$\$[^\$]+\$\$/g, function(item){
 			var txt = item.slice(2, item.length - 2)
 				.replace(/\^\{([^\}]+)\}/g, "<sup>$1</sup>")
 				.replace(/_\{([^\}]+)\}/g, "<sub>$1</sub>")

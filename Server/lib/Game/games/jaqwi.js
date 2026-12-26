@@ -21,7 +21,7 @@ var Lizard = require('../../sub/lizard');
 var DB;
 var DIC;
 
-var ROBOT_TYPE_COEF = [ 160, 105, 55, 15, 0 ];
+var ROBOT_TYPE_COEF = [160, 105, 55, 30, 20];
 var ROBOT_ROUND_PORTION = [ 0.55, 0.4, 0.25, 0.12, 0 ];
 var robotTimers = {};
 
@@ -188,7 +188,7 @@ exports.readyRobot = function(robot){
 	clearTimeout(robot._timer);
 	// 초보는 충분히 생각한 뒤 답하고 사기 끄투봇은 거의 즉시 답한다.
 	var delay = Math.round(my.game.roundTime * ROBOT_ROUND_PORTION[level]) +
-		answer.length * ROBOT_TYPE_COEF[level] + (level === 4 ? 20 : 0);
+		answer.length * ROBOT_TYPE_COEF[level] + (level === 4 ? 120 : 0);
 	delay = Math.min(delay, Math.max(20, my.game.roundTime - 150));
 	robot._delay = delay;
 	var roundAt = my.game.roundAt;

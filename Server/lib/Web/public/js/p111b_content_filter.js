@@ -106,6 +106,7 @@
     }
     for(var k=0;k<PATTERNS.length;k++)spans(chars,PATTERNS[k],hits);
     var indices=new Set();
+    orig.forEach(function(c,i){ if(c.normalize('NFKC')==='\u1169')indices.add(i); });
     hits.forEach(function(j){if(!ignored.has(j))chars[j].indices.forEach(x=>indices.add(x));});
     indices.forEach(function(j){if(!IGNORABLE.test(orig[j]))orig[j]='*';});
     return orig.join('');

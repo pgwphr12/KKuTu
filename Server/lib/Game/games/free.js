@@ -7,8 +7,8 @@ var Lizard = require('../../sub/lizard');
 var DB;
 var DIC;
 
-const ROBOT_START_DELAY = [850, 560, 300, 110, 20];
-const ROBOT_TYPE_COEF = [160, 105, 55, 15, 0];
+const ROBOT_START_DELAY = [850, 560, 300, 180, 120];
+const ROBOT_TYPE_COEF = [160, 105, 55, 30, 20];
 const ROBOT_THINK_COEF = [2, 1, 0.5, 0.1, 0];
 
 exports.init = function(_DB, _DIC){
@@ -248,6 +248,7 @@ exports.readyRobot = function(robot){
         default: len = 12 + Math.floor(Math.random() * 9); break;
     }
 
+    if(robot.style === "long") len = [3,5,8,14,20][level];
     // Free allows invented strings AND real injeong words. Alternate the two
     // approaches randomly so the original nonsense-word AI remains available.
     var chars = [];
@@ -269,10 +270,15 @@ exports.readyRobot = function(robot){
             !my.game.seq || my.game.seq[my.game.turn] !== robot) return;
         delay += 300 * ROBOT_THINK_COEF[level] + text.length * ROBOT_TYPE_COEF[level];
         if(robot._done) robot._done.push(text);
-        my.game.robotTimer = setTimeout(my.turnRobot, Math.max(15, delay), robot, text);
+        var available = Math.min(my.game.turnTime, my.game.roundTime || my.game.turnTime);
+        var remaining = Math.max(0, Math.min(delay, available - 150) - (Date.now() - turnAt));
+        my.game.robotTimer = setTimeout(function(){
+            if(my.game && !my.game.late && my.game.turnAt === turnAt &&
+                my.game.seq && my.game.seq[my.game.turn] === robot) my.turnRobot(robot, text);
+        }, remaining);
     }
 
-    if(my.rule.lang === 'en' || Math.random() >= 0.5 || !DB || !DB.kkutu || !DB.kkutu.ko){
+    if(robot.style === 'long' || my.rule.lang === 'en' || (robot.style !== 'attack' && Math.random() >= 0.5) || !DB || !DB.kkutu || !DB.kkutu.ko){
         finish(invented);
         return;
     }

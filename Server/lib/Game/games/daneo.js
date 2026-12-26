@@ -21,8 +21,8 @@ var Lizard = require('../../sub/lizard');
 var DB;
 var DIC;
 
-const ROBOT_START_DELAY = [ 850, 560, 300, 110, 20 ];
-const ROBOT_TYPE_COEF = [ 160, 105, 55, 15, 0 ];
+const ROBOT_START_DELAY = [850, 560, 300, 180, 120];
+const ROBOT_TYPE_COEF = [160, 105, 55, 30, 20];
 const ROBOT_LENGTH_LIMIT = [ 4, 6, 11, 28, Infinity ];
 
 exports.init = function(_DB, _DIC){
@@ -203,13 +203,19 @@ exports.readyRobot = function(robot){
 	}
 	function send(text){
 		if(!active() || done.includes(text)) return;
-		if(text.indexOf('T.T') !== -1) robot._robotGaveUp = true;
+		if(text.indexOf('T.T') !== -1) robot._robotGaveUp = text;
 		done.push(text);
-		var delay = ROBOT_START_DELAY[level] + text.length * ROBOT_TYPE_COEF[level];
-		delay = Math.min(delay, Math.max(15, my.game.turnTime - (Date.now() - turnAt) - 150));
+		// The lookup runs during the typing delay, not before it.
+		var elapsed = Date.now() - turnAt;
+		var length = robot._robotGaveUp ? 0 : text.length;
+		var target = ROBOT_START_DELAY[level] + length * ROBOT_TYPE_COEF[level];
+		var available = Math.min(my.game.turnTime, my.game.roundTime || my.game.turnTime);
+		var delay = Math.max(0, Math.min(target, available - 150) - elapsed);
 		clearTimeout(my.game.robotTimer);
 		my.game.robotTimer = setTimeout(function(){
-			if(active()) my.turnRobot(robot, text);
+			if(!active()) return;
+			if(robot._robotGaveUp) my.byMaster('turnError', {value: text}, true);
+			else my.turnRobot(robot, text);
 		}, delay);
 	}
 	if(done.length >= 24 || robot._robotGaveUp) return;
@@ -218,12 +224,17 @@ exports.readyRobot = function(robot){
 		list = (list || []).filter(function(w){
 			return w && typeof w._id === 'string' && !done.includes(w._id) && !my.game.chain.includes(w._id);
 		});
-		if(!list.length) return send('... T.T');
+		if(!list.length) return send('… T.T');
 		list.sort(function(a,b){ return b._id.length - a._id.length || (b.hit || 0) - (a.hit || 0); });
 		var fitting = list.filter(function(w){ return w._id.length <= ROBOT_LENGTH_LIMIT[level]; });
 		if(!fitting.length) fitting = list;
 		var selected;
-		if(level === 4) selected = fitting[0];
+		if(robot.style === "long") selected = fitting[0];
+		else if(robot.style === "attack"){
+			fitting.sort(function(a,b){ return (b.hit || 0) - (a.hit || 0); });
+			selected = fitting[0];
+		}
+		else if(level === 4) selected = fitting[Math.floor(Math.random() * Math.min(5, fitting.length))];
 		else if(level === 3) selected = fitting[Math.floor(Math.random()*Math.min(4, fitting.length))];
 		else if(level === 2) selected = fitting[Math.floor(Math.random()*Math.min(12, fitting.length))];
 		else{
@@ -263,7 +274,7 @@ function getAuto(theme, type){
 	if(type == 2){
 		var current = my.game.seq && my.game.seq[my.game.turn];
 		var robotLevel = current && current.robot ? Math.max(0, Math.min(4, Number(current.level) || 0)) : 0;
-		raiser.sort([ robotLevel >= 3 ? 'length(_id)' : 'hit', -1 ]);
+		raiser.sort([ (current && (current.style === 'long' || (robotLevel >= 3 && current.style !== 'attack'))) ? 'length(_id)' : 'hit', -1 ]);
 	}
 	if(type == 3) raiser.sort([ 'hit', -1 ]);
 	raiser.limit(bool ? 1 : (type == 3 ? 256 : (type == 2 ? 400 : 123)));

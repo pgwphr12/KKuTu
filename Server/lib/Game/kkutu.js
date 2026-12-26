@@ -117,7 +117,7 @@ exports.publish = function(type, data, _room){
 		}
 	}
 };
-exports.Robot = function(target, place, level){
+exports.Robot = function(target, place, level, style){
 	var my = this;
 	
 	my.id = target + place + Math.floor(Math.random() * 1000000000);
@@ -138,12 +138,24 @@ exports.Robot = function(target, place, level){
 			target: target,
 			equip: my.equip,
 			level: my.level,
+			style: my.style,
 			ready: true
 		};
 	};
 	my.setLevel = function(level){
+		if(my.level === level && my.data.score !== undefined) return;
 		my.level = level;
-		my.data.score = Math.pow(10, level + 2);
+		// Use the same experience thresholds as the client level badge.
+		var range = [[1,10], [11,30], [31,60], [61,100], [101,180]][level] || [1,1];
+		var badge = range[0] + Math.floor(Math.random() * (range[1] - range[0] + 1));
+		my.data.score = 0;
+		for(var lv = 1; lv < badge; lv++){
+			var base = 120 + Math.floor(lv/5)*60 + Math.floor(lv*lv/225)*120 + Math.floor(lv*lv/2025)*180;
+			my.data.score += Math.round(base * (lv%5 ? 1 : 1.3) * (lv%15 ? 1 : 1.4) * (lv%45 ? 1 : 1.5));
+		}
+	};
+	my.setStyle = function(value){
+		my.style = ["long", "attack"].includes(value) ? value : "balanced";
 	};
 	my.setTeam = function(team){
 		my.game.team = team;
@@ -166,6 +178,7 @@ exports.Robot = function(target, place, level){
 		my.publish('chat', { value: ContentFilter.mask(msg) });
 	};
 	my.setLevel(level);
+	my.setStyle(style);
 	my.setTeam(0);
 };
 exports.Data = function(data){
@@ -747,7 +760,7 @@ exports.Client = function(socket, profile, sid){
 		
 		$room.ready();
 	};
-	my.practice = function(level){
+	my.practice = function(level, style){
 		var $room = ROOM[my.place];
 		var ud;
 		var pr;
@@ -770,7 +783,7 @@ exports.Client = function(socket, profile, sid){
 		my.pracRoom.practice = true;
 		my.subPlace = my.pracRoom.id;
 		my.pracRoom.come(my);
-		my.pracRoom.start(level);
+		my.pracRoom.start(level, style);
 		my.pracRoom.game.hum = 1;
 	};
 	my.setRoom = function(room){
@@ -924,7 +937,7 @@ exports.Room = function(room, channel){
 			opts: my.opts
 		};
 	};
-	my.addAI = function(caller){
+	my.addAI = function(caller, level, style){
 		if(my.players.length >= my.limit){
 			return caller.sendError(429);
 		}
@@ -934,10 +947,10 @@ exports.Room = function(room, channel){
 		if(!my.rule.ai){
 			return caller.sendError(415);
 		}
-		my.players.push(new exports.Robot(null, my.id, 2));
+		my.players.push(new exports.Robot(null, my.id, level, style));
 		my.export();
 	};
-	my.setAI = function(target, level, team){
+	my.setAI = function(target, level, team, style){
 		var i;
 		
 		for(i in my.players){
@@ -946,6 +959,7 @@ exports.Room = function(room, channel){
 			if(my.players[i].id == target){
 				my.players[i].setLevel(level);
 				my.players[i].setTeam(team);
+				if(style !== undefined) my.players[i].setStyle(style);
 				my.export();
 				return true;
 			}
@@ -1161,7 +1175,7 @@ exports.Room = function(room, channel){
 			my.start();
 		}else DIC[my.master].sendError(412);
 	};
-	my.start = function(pracLevel){
+	my.start = function(pracLevel, style){
 		var i, j, o, hum = 0;
 		var now = (new Date()).getTime();
 		
@@ -1172,7 +1186,7 @@ exports.Room = function(room, channel){
 		my.game.seq = [];
 		my.game.robots = [];
 		if(my.practice){
-			my.game.robots.push(o = new exports.Robot(my.master, my.id, pracLevel));
+			my.game.robots.push(o = new exports.Robot(my.master, my.id, pracLevel, style));
 			my.game.seq.push(o, my.master);
 		}else{
 			for(i in my.players){

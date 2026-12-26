@@ -403,7 +403,7 @@ KKuTu.onClientMessage = function($c, msg){
 				if(msg.level < 0 || msg.level >= 5) return;
 			}else if(msg.level != -1) return;
 			
-			$c.practice(msg.level);
+			$c.practice(msg.level, msg.style);
 			break;
 		case 'invite':
 			if(!ROOM[$c.place]) return;
@@ -411,7 +411,9 @@ KKuTu.onClientMessage = function($c, msg){
 			if(ROOM[$c.place].master != $c.id) return;
 			if(!GUEST_PERMISSION.invite) if($c.guest) return;
 			if(msg.target == "AI"){
-				ROOM[$c.place].addAI($c);
+				var level = msg.level === undefined ? 2 : Number(msg.level);
+				if(!Number.isInteger(level) || level < 0 || level > 4) return;
+				ROOM[$c.place].addAI($c, level, msg.style);
 			}else{
 				process.send({ type: "invite", id: $c.id, place: $c.place, target: msg.target });
 			}
@@ -494,7 +496,7 @@ KKuTu.onClientMessage = function($c, msg){
 			if(isNaN(msg.team = Number(msg.team))) return;
 			if(msg.team < 0 || msg.team > 4) return;
 			
-			ROOM[$c.place].setAI(msg.target, Math.round(msg.level), Math.round(msg.team));
+			ROOM[$c.place].setAI(msg.target, Math.round(msg.level), Math.round(msg.team), msg.style);
 			break;
 		default:
 			break;

@@ -320,8 +320,9 @@ exports.Agent = function(type, origin){
 					case "findOne":
 						_my.findLimit = 1;
 					case "find":
-						sql = Escape("SELECT %s FROM %I", sqlSelect(_my.second), col);
+						sql = Escape("SELECT %s FROM %I", _my.edge ? _my.edge + " AS _id, COUNT(*) AS total" : sqlSelect(_my.second), col);
 						if(q) sql += Escape(" WHERE %s", sqlWhere(q));
+						if(_my.edge) sql += " GROUP BY " + _my.edge;
 						if(_my.sorts) sql += Escape(" ORDER BY %s", _my.sorts.map(function(item){
 							return item[0] + ((item[1] == 1) ? ' ASC' : ' DESC');
 						}).join(','));
@@ -367,6 +368,10 @@ exports.Agent = function(type, origin){
 				return sql;
 			};
 			// limit: find 쿼리에 걸린 문서를 필터링하는 지침을 정의한다.
+			this.countByEdge = function(reverse, width){
+				_my.edge = reverse ? 'RIGHT(_id, 1)' : (width === 4 ? 'LEFT(_id, 4)' : 'LEFT(_id, 1)');
+				return this;
+			};
 			this.limit = function(_data){
 				if(global.getType(_data) == "Number"){
 					_my.findLimit = _data;

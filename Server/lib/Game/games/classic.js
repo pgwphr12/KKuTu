@@ -24,8 +24,8 @@ var DIC;
 
 // 봇은 DB에 가능한 단어가 있으면 인기도(hit)와 관계없이 답한다.
 // 가장 높은 단계(4)는 조회된 긴 단어와 긴 한방 단어를 우선한다.
-const ROBOT_START_DELAY = [ 850, 560, 300, 110, 20 ];
-const ROBOT_TYPE_COEF = [ 160, 105, 55, 15, 0 ];
+const ROBOT_START_DELAY = [850, 560, 300, 180, 120];
+const ROBOT_TYPE_COEF = [160, 105, 55, 30, 20];
 const ROBOT_LENGTH_LIMIT = [ 4, 6, 11, 28, Infinity ];
 const ROBOT_RETRY_LIMIT = 24;
 const RIEUL_TO_NIEUN = [4449, 4450, 4457, 4460, 4462, 4467];
@@ -234,7 +234,10 @@ exports.submit = function(client, text){
 	if(!mgt.robot) if(mgt != client.id) return;
 	if(!my.game.char) return;
 	
-	if(!isChainable(text, my.mode, my.game.char, my.game.subChar)) return client.chat(text);
+	if(!isChainable(text, my.mode, my.game.char, my.game.subChar)){
+		if(client.robot) return my.readyRobot(client);
+		return client.chat(text);
+	}
 	text = text.replace(/\s/g, '');
 	if(/[\uD800-\uDFFF]/.test(text)) return client.publish('turnError', { code: 404, value: text }, true);
 	if(my.game.chain.indexOf(text) != -1) return client.publish('turnError', { code: 409, value: text }, true);
@@ -410,18 +413,22 @@ exports.readyRobot = function(robot){
 	function send(text){
 		if(!active() || done.includes(text)) return;
 		done.push(text);
-		var delay = ROBOT_START_DELAY[level] + text.length * ROBOT_TYPE_COEF[level];
-		// 높은 난이도는 턴 제한보다 빨리 제출한다. DB 검색 시간은 별도다.
-		delay = Math.min(delay, Math.max(15, my.game.turnTime - (Date.now() - turnAt) - 150));
+		// The lookup runs during the typing delay, not before it.
+		var elapsed = Date.now() - turnAt;
+		var target = ROBOT_START_DELAY[level] + (robot._robotGaveUp ? 0 : text.length) * ROBOT_TYPE_COEF[level];
+		var available = Math.min(my.game.turnTime, my.game.roundTime || my.game.turnTime);
+		var delay = Math.max(0, Math.min(target, available - 150) - elapsed);
 		clearTimeout(my.game.robotTimer);
 		my.game.robotTimer = setTimeout(function(){
-			if(active()) my.turnRobot(robot, text);
+			if(!active()) return;
+			if(robot._robotGaveUp) my.byMaster('turnError', {value: text}, true);
+			else my.turnRobot(robot, text);
 		}, delay);
 	}
 	function giveUp(){
 		if(robot._robotGaveUp || !active()) return;
-		robot._robotGaveUp = true;
-		send(reverse ? `T.T ...${prefix}` : `${prefix}... T.T`);
+		robot._robotGaveUp = reverse ? `T.T …${prefix}` : `${prefix}… T.T`;
+		send(robot._robotGaveUp);
 	}
 	if(!active()) return;
 	if(done.length >= ROBOT_RETRY_LIMIT) return giveUp();
@@ -451,57 +458,87 @@ exports.readyRobot = function(robot){
 			return b._id.length - a._id.length || (b.hit || 0) - (a.hit || 0);
 		});
 
-		if(level === 4 && (gameType !== 'KKT' || !my.opts.sami)){
-			// 한방: DB와 현재 옵션 기준으로 다음 글자를 이어갈 단어가 없음.
-			// 종성/두음 법칙, 역끝말잇기, 영어 3글자 연결도 getChar/getSubChar에 위임.
-			// 같은 다음 글자는 한 번만 검사하며, 여러 쿼리를 무제한으로 만들지 않는다.
-			var checks = [], used = Object.create(null);
-			for(var i=0; i<list.length && checks.length<18; i++){
-				var word = list[i]._id;
-				var ch = getChar.call(my, word);
-				if(!ch || used[ch]) continue;
-				used[ch] = true;
-				checks.push({word:word, char:ch});
-			}
-			if(!checks.length) return send(list[0]._id);
-			var pending = checks.length, knockout = [], playable = [];
-			var completed = false;
-			function finish(){
-				if(completed || !active()) return;
-				completed = true;
-				knockout.sort(function(a, b){ return b.length - a.length; });
-				playable.sort(function(a, b){ return b.length - a.length; });
-				var allowedKnockout = !my.opts.manner && my.game.chain.length > 0;
-				send(allowedKnockout && knockout.length ? knockout[0] : (playable[0] || list[0]._id));
-			}
-			// DB 응답이 느려도 최고 난이도가 무한 대기하지 않는다.
-			var checkTimer = setTimeout(finish, 220);
-			checks.forEach(function(check){
-				getAuto.call(my, check.char, getSubChar.call(my, check.char), 1, check.word).then(function(exists){
-					if(!active() || completed) return;
-					if(!exists) knockout.push(check.word);
-					else playable.push(check.word);
-					if(!--pending){
-						clearTimeout(checkTimer);
-						finish();
-					}
-				});
+		var style = robot.style || "balanced";
+		var fitting = list.filter(function(w){ return w._id.length <= ROBOT_LENGTH_LIMIT[level]; });
+		if(!fitting.length) fitting = list;
+		if(style === "long") return send(fitting[0]._id);
+		if(style === "attack"){
+			// Pick rare endings before length. A longer word wins only within the same threat level.
+			var endings = new Map();
+			fitting.forEach(function(entry){
+				var word = entry._id, char = getChar.call(my, word);
+				if(!char) return;
+				var item = endings.get(char);
+				if(!item) endings.set(char, {word: word, char: char, frequency: 1});
+				else {
+					item.frequency++;
+					if(word.length > item.word.length) item.word = word;
+				}
 			});
+			var checks = Array.from(endings.values()).sort(function(a,b){
+				return a.frequency - b.frequency || a.word.length - b.word.length;
+			}).slice(0, [6, 8, 10, 12, 16][level]);
+			if(!checks.length) return send(fitting[0]._id);
+			var canFinish = !my.opts.manner && !my.opts.stackkill && my.game.chain.length > 0;
+			var prefixes = new Set(), filters, patterns = [];
+			checks.forEach(function(check){
+				var sub = getSubChar.call(my, check.char);
+				var keys = gameType === 'KKU' ? koreanPrefixes.call(my, check.char, sub) : [check.char, sub].filter(Boolean);
+				var args = StackKill.query(my, check.char, sub, check.word, Const, keys);
+				if(!args) return;
+				check.pattern = args[0][1];
+				check.keys = keys;
+				check.count = 0;
+				keys.forEach(function(key){ prefixes.add(key); });
+				patterns.push(check.pattern.source);
+				filters = args.slice(2);
+			});
+			if(!patterns.length) return send(checks[0].word);
+			// One query for all candidate replies. Only IDs are needed, never definitions.
+			var union = patterns.join('|');
+			if(gameType === 'KSH' || gameType === 'KKU' || gameType === 'KKT' || gameType === 'ESH'){
+				var suffix = gameType === 'KKT' ? patterns[0].slice(patterns[0].lastIndexOf(')') + 1) : gameType === 'ESH' ? '.{3}' : '.';
+				union = StackKill.prefixPattern(Array.from(prefixes)).slice(0,-1) + suffix;
+			}
+			var db = DB.kkutu[my.rule.lang];
+			var args = [['_id',new RegExp(union)], ['_id',{'$nin':my.game.chain.slice()}]].concat(filters);
+			var query = db.find.apply(db,args);
+			var grouped = typeof query.countByEdge === 'function';
+			if(grouped) query.countByEdge(gameType === 'KAP', gameType === 'KKU' || gameType === 'EKT' ? 4 : 1);
+			else query.limit(['_id',true]).limit(8193);
+			query.on(function(rows){
+				if(!active()) return;
+				var best;
+				if(Array.isArray(rows) && (grouped || rows.length < 8193)){
+					checks.forEach(function(check){
+						if(!check.pattern) return;
+						for(var i=0; i<rows.length; i++){
+							var reply = rows[i]._id;
+							if(grouped){
+								var matches = gameType === 'KKU' || gameType === 'EKT' ?
+									check.pattern.test(reply) : check.keys.includes(reply);
+								if(matches) check.count += Number(rows[i].total);
+							}else if(reply !== check.word && check.pattern.test(reply)) check.count++;
+						}
+						if(grouped && check.pattern.test(check.word)) check.count--;
+						if(check.count <= 0 && !canFinish) return;
+						if(!best || check.count < best.count ||
+							(check.count === best.count && check.word.length > best.word.length)) best = check;
+					});
+				}
+				// Incomplete counts must not be treated as verified knockouts.
+				send(best ? best.word : checks[0].word);
+			}, null, function(){ if(active()) send(checks[0].word); });
 			return;
 		}
 
-		// 다른 난이도는 대략적인 길이/빈도 선호로 단계별 밸런스를 유지.
-		var fitting = list.filter(function(w){ return w._id.length <= ROBOT_LENGTH_LIMIT[level]; });
-		if(!fitting.length) fitting = list; // 적당한 길이의 답이 없어도 포기하지 않는다.
+		// Balanced bots mix common answers with longer ones, even at the highest difficulty.
 		var selected;
-		if(level === 4) selected = fitting[0];
-		else if(level === 3) selected = fitting[Math.floor(Math.random() * Math.min(4, fitting.length))];
-		else if(level === 2) selected = fitting[Math.floor(Math.random() * Math.min(12, fitting.length))];
-		else{
-			// 초급은 너무 어려운 단어보다 사람들이 자주 쓰는 단어를 선택.
+		if(level < 2 || Math.random() < 0.6){
 			fitting.sort(function(a,b){return (b.hit || 0) - (a.hit || 0);});
-			selected = fitting[Math.floor(Math.random() * Math.min(level ? 12 : 20, fitting.length))];
 		}
+		var pool = Math.min([20,12,10,6,4][level], fitting.length);
+		selected = fitting[Math.floor(Math.random() * pool)];
 		send(selected._id);
 	});
 };
@@ -619,15 +656,17 @@ function getAuto(char, subc, type, excludeWord){
 		if(excludeWord) exclusions.push(excludeWord);
 		if(exclusions.length) aqs.push([ '_id', { '$nin': exclusions } ]);
 		var search = DB.kkutu[my.rule.lang].find.apply(this, aqs);
+		var attacking = type === 2 && my.game.seq && my.game.seq[my.game.turn] && my.game.seq[my.game.turn].style === "attack";
 		if(type == 3) search.sort([ 'hit', -1 ]);
 		if(type == 2){
 			var current = my.game.seq && my.game.seq[my.game.turn];
 			var robotLevel = current && current.robot ? Math.max(0, Math.min(4, Number(current.level) || 0)) : 0;
 			// 3~4단계는 DB에서 긴 단어를 직접 우선 조회한다.
-			if(robotLevel >= 3) search.sort([ 'length(_id)', -1 ]);
+			if(current && (current.style === "long" || (robotLevel >= 3 && current.style !== "attack"))) search.sort([ 'length(_id)', -1 ]);
+			else if(attacking) search.limit(['hit', true]);
 			else search.sort([ 'hit', -1 ]);
 		}
-		search.limit(bool ? 1 : (type == 3 ? 256 : (type == 2 ? 400 : 123))).on(function($md){
+		search.limit(bool ? 1 : (type == 3 ? 256 : (type == 2 ? (attacking ? 1600 : 400) : 123))).on(function($md){
 			if(gameType !== 'KKU' && !my.opts.robloxdueum && !my.opts.freedueum && (!my.game.chain || !my.game.chain.length)) forManner($md);
 			aft($md);
 		});

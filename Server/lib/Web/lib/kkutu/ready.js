@@ -577,6 +577,8 @@ $(document).ready(function(){
 	$stage.menu.practice.on('click', function(e){
 		if(RULE[MODE[$data.room.mode]].ai){
 			$("#PracticeDiag .dialog-title").html(L['practice']);
+			$("#practice-level").val($data.practiceLevel || 2);
+			$("#ai-style").val($data.practiceStyle || "balanced");
 			$("#ai-team").val(0).prop('disabled', true);
 			showDialog($stage.dialog.practice);
 		}else{
@@ -663,18 +665,25 @@ $(document).ready(function(){
 	});
 	$stage.dialog.profileLevel.on('click', function(e){
 		$("#PracticeDiag .dialog-title").html(L['robot']);
-		$("#ai-team").prop('disabled', false);
+		var bot = $data.robots[$data._profiled];
+		if(!bot || !$data.room || $data.room.gaming || $data.room.master != $data.id) return;
+		$("#practice-level").val(bot.level);
+		$("#ai-style").val(bot.style || "balanced");
+		$("#ai-team").val(bot.game.team || 0).prop('disabled', false);
 		showDialog($stage.dialog.practice);
 	});
 	$stage.dialog.practiceOK.on('click', function(e){
 		var level = $("#practice-level").val();
 		var team = $("#ai-team").val();
+		var style = $("#ai-style").val();
 		
 		$stage.dialog.practice.hide();
 		if($("#PracticeDiag .dialog-title").html() == L['robot']){
-			send('setAI', { target: $data._profiled, level: level, team: team });
+			send('setAI', { target: $data._profiled, level: level, team: team, style: style });
 		}else{
-			send('practice', { level: level });
+			$data.practiceLevel = level;
+			$data.practiceStyle = style;
+			send('practice', { level: level, style: style });
 		}
 	});
 	$stage.dialog.roomOK.on('click', function(e){
@@ -774,7 +783,7 @@ $(document).ready(function(){
 		send('wp', { value: t });
 	}).hotkey($("#wp-input"), 13);
 	$stage.dialog.inviteRobot.on('click', function(e){
-		requestInvite("AI");
+		send('invite', { target: "AI", level: Number($("#invite-ai-level").val()), style: $("#invite-ai-style").val() });
 	});
 	$stage.box.me.on('click', function(e){
 		requestProfile($data.id);
