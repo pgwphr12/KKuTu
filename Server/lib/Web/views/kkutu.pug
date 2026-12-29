@@ -47,24 +47,30 @@ block JS
 	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=118h')
 	link(rel='stylesheet', href='/css/account-withdraw.css?v=118c')
 	script(src='/js/account-withdraw.js?v=118c', defer=true)
+	script(type='text/javascript', src='/js/p114_zzutu_soundpack.js?v=2')
+	script(type='text/javascript', src='/js/p114_server_lobby_bgm.js?v=3')
+	script(type='text/javascript', src='/js/p114_friends.js?v=1')
 	script(type='text/javascript', src='/js/p112_kkutu3_word_motion.js?v=117-shut11-r1')
 	script(type='text/javascript', src='/js/p112_turn_hint_grid.js?v=118-speed2')
 	script(src='https://www.google.com/recaptcha/api.js')
 
 block CSS
 	link(rel='stylesheet', href='/css/in_game_kkutu_shop.css')
-	link(rel='stylesheet', href='/css/modern_kkutu.css?v=112d-joined-20261207-3')
+	link(rel='stylesheet', href='/css/p114_zzutu_soundpack.css?v=1')
+	link(rel='stylesheet', href='/css/modern_kkutu.css?v=115-pressed1')
 	link(rel='stylesheet', href='/css/room-head.css?v=118g')
 	link(rel='stylesheet', href='/css/p112_high_refresh.css?v=1121')
 	link(rel='stylesheet', href='/css/p112_smooth_clock_label.css?v=118-dueum')
 	link(rel='stylesheet', href='/css/p112_kkutu3_word_motion.css?v=117-shut11-r1')
 	link(rel='stylesheet', href='/css/p112_turn_hint_grid.css?v=112h1')
-	link(rel='stylesheet', href='/css/p111b_settings_ui.css?v=111b6')
+	link(rel='stylesheet', href='/css/p111b_settings_ui.css?v=114-server-bgm')
 	link(rel='stylesheet', href='/css/p111b_game_notice.css?v=111b5')
 	link(rel='stylesheet', href='/css/p111b_room_quick_ui.css?v=111b3')
-	link(rel='stylesheet', href='/css/p111b_horizontal_ui.css?v=111b4')
+	link(rel='stylesheet', href='/css/p111b_horizontal_ui.css?v=114-compact1')
+	link(rel='stylesheet', href='/css/p114_profile.css?v=2')
+	link(rel='stylesheet', href='/css/p114_friends.css?v=1')
 	link(rel='stylesheet', href='/css/settings-ui.css?v=119-classic3')
-	script(src='/js/settings-ui.js?v=119-line')
+	script(src='/js/settings-ui.js?v=119-pack')
 
 block Jungle
 	span#PUBLIC= PUBLIC ? "true" : undefined
@@ -95,7 +101,7 @@ block Middle
 		div#intro-text= L('LOADING')
 	div.kkutu-menu
 		button#SettingBtn.tiny-menu.for-lobby.for-master.for-normal.for-gaming(style='display: none; background-color: #CCCCCC;'): +FA('cog')
-		button#CommunityBtn.tiny-menu.for-lobby.for-master.for-normal.for-gaming(style='display: none; background-color: #DAA9FF;')!= L('community')
+		button#CommunityBtn.tiny-menu.for-lobby.for-master.for-normal.for-gaming(title='친구와 받은 요청', aria-label='친구와 받은 요청', style='display: none; background-color: #DAA9FF;')!= L('community')
 		button#SpectateBtn.for-master.for-normal(style='display: none; background-color: #D19DFF;')= L('spectate')
 		button#SetRoomBtn.for-master(style='display: none; background-color: #B0D2F3;')= L('setRoom')
 		button#NewRoomBtn.for-lobby(style='display: none; background-color: #8EC0F3;')= L('newRoom')
@@ -153,6 +159,13 @@ block Middle
 						span.setting-label 사운드팩
 					div.setting-input-wrap
 						select#sound-pack
+				div.setting-action-row#server-lobby-bgm-row
+					div.setting-label-group
+						span.setting-label 로비 BGM
+						span.setting-desc#server-lobby-bgm-status 서버에서 제공하는 로비 BGM을 선택합니다.
+					div.setting-input-wrap
+						select#server-lobby-bgm(disabled)
+							option(value='') 기본
 				div.setting-action-row#personal-audio-row.is-disabled
 					div.setting-label-group
 						span.setting-label 개인 음원
@@ -206,15 +219,6 @@ block Middle
 						span.setting-label 열려 있는 방만 보기
 					div.setting-control.checkbox
 						input#only-unlock(type='checkbox')
-			section.setting-section
-				h3.setting-section-title 프로필 표시
-				div.setting-full-row.profile-row
-					div.setting-label-group
-						span.setting-label 사용자 프로필을 모레미 대신 사용
-						span.setting-desc 체크하면 로그인 계정 프로필 사진을 사용하고, 해제하면 모레미를 사용합니다.
-					div.setting-control.checkbox
-						input#use-user-profile(type='checkbox')
-				p.setting-hint 변경 후 저장하면 다른 플레이어가 보는 프로필에도 바로 반영됩니다.
 		div.setting-actions
 			div.setting-actions-left
 				button#setting-server(type='button')= L('changeServer')
@@ -224,11 +228,23 @@ block Middle
 		div#game-alert-message.game-alert-message(role='status', aria-live='polite')
 		div.game-alert-actions
 			button#game-alert-ok(type='button') 확인
-	+Dialog('CommunityDiag', 300, 300)
-		div.dialog-bar(style='height: 225px; overflow-y: scroll;')
-			div#comm-friends
-		div.dialog-bar.tail-button
-			button#comm-friend-add= L('friendAdd')
+	+Dialog('CommunityDiag', 420, 435, '친구')
+		div.p114-friend-shell
+			div.p114-friend-search
+				input#friend-query(type='text', maxlength=160, placeholder='친구 닉네임 또는 ID', autocomplete='off')
+				button#comm-friend-add(type='button') 친구 추가
+			div.p114-friend-summary
+				span#friend-online-summary 온라인 0명 · 전체 0명
+				button#friend-refresh(type='button', title='새로고침') 새로고침
+			div.p114-friend-tabs(role='tablist', aria-label='친구 목록')
+				button#friend-tab-friends.p114-friend-tab.selected(type='button', role='tab', data-tab='friends', aria-selected='true') 친구
+				button#friend-tab-incoming.p114-friend-tab(type='button', role='tab', data-tab='incoming', aria-selected='false') 받은 요청
+				button#friend-tab-outgoing.p114-friend-tab(type='button', role='tab', data-tab='outgoing', aria-selected='false') 보낸 요청
+				button#friend-tab-invites.p114-friend-tab(type='button', role='tab', data-tab='invites', aria-selected='false') 방 초대
+			div#comm-friends.p114-friend-panel(role='tabpanel', data-panel='friends')
+			div#comm-incoming.p114-friend-panel(role='tabpanel', data-panel='incoming', style='display:none')
+			div#comm-outgoing.p114-friend-panel(role='tabpanel', data-panel='outgoing', style='display:none')
+			div#comm-invites.p114-friend-panel(role='tabpanel', data-panel='invites', style='display:none')
 	+Dialog('LeaderboardDiag', 300, 450, L('leaderboard'))
 		div.dialog-bar(style='height: 350px;'): table#ranking(style='text-align: center;')
 			thead(style='font-weight: bold; background-color: #DDDDDD;'): tr
@@ -251,8 +267,27 @@ block Middle
 						span.rq-label 게임 유형
 					div.rq-input-wrap
 						select#quick-mode
-							- for(var i in locals.MODE)
-								option(value=Number(i))= L('mode' + locals.MODE[i])
+							optgroup(label=L('mcKorean'))
+								option(value=locals.MODE.indexOf('KSH'))= L('modeKSH')
+								option(value=locals.MODE.indexOf('KBB'))= L('modeKBB')
+								option(value=locals.MODE.indexOf('KKU'))= L('modeKKU')
+								option(value=locals.MODE.indexOf('KKT'))= L('modeKKT')
+								option(value=locals.MODE.indexOf('KAP'))= L('modeKAP')
+								option(value=locals.MODE.indexOf('KTY'))= L('modeKTY')
+								option(value=locals.MODE.indexOf('KDA'))= L('modeKDA')
+								option(value=locals.MODE.indexOf('KCW'))= L('modeKCW')
+								option(value=locals.MODE.indexOf('KSS'))= L('modeKSS')
+								option(value=locals.MODE.indexOf('CSQ'))= L('modeCSQ')
+								option(value=locals.MODE.indexOf('HUN'))= L('modeHUN')
+							optgroup(label=L('mcEnglish'))
+								option(value=locals.MODE.indexOf('ESH'))= L('modeESH')
+								option(value=locals.MODE.indexOf('EKT'))= L('modeEKT')
+								option(value=locals.MODE.indexOf('EBB'))= L('modeEBB')
+								option(value=locals.MODE.indexOf('ETY'))= L('modeETY')
+								option(value=locals.MODE.indexOf('EDA'))= L('modeEDA')
+								option(value=locals.MODE.indexOf('ESS'))= L('modeESS')
+							optgroup(label=L('mcOther'))
+								option(value=locals.MODE.indexOf('XBB'))= L('modeXBB')
 			section.rq-section
 				h3.rq-section-title 특수 규칙
 				div.rq-option-grid
@@ -292,25 +327,26 @@ block Middle
 					div.rq-input-wrap
 						select#room-mode
 							optgroup(label=L('mcKorean'))
-								option(value=3)= L('modeKSH')
+								option(value=locals.MODE.indexOf('KSH'))= L('modeKSH')
 								option(value=locals.MODE.indexOf('KBB'))= L('modeKBB')
 								option(value=locals.MODE.indexOf('KKU'))= L('modeKKU')
-								option(value=2)= L('modeKKT')
-								option(value=8)= L('modeKAP')
-								option(value=6)= L('modeKTY')
-								option(value=10)= L('modeKDA')
-								option(value=5)= L('modeKCW')
-								option(value=12)= L('modeKSS')
-								option(value=4)= L('modeCSQ')
-								option(value=9)= L('modeHUN')
-								option(value=locals.MODE.indexOf('XBB'))= L('modeXBB')
+								option(value=locals.MODE.indexOf('KKT'))= L('modeKKT')
+								option(value=locals.MODE.indexOf('KAP'))= L('modeKAP')
+								option(value=locals.MODE.indexOf('KTY'))= L('modeKTY')
+								option(value=locals.MODE.indexOf('KDA'))= L('modeKDA')
+								option(value=locals.MODE.indexOf('KCW'))= L('modeKCW')
+								option(value=locals.MODE.indexOf('KSS'))= L('modeKSS')
+								option(value=locals.MODE.indexOf('CSQ'))= L('modeCSQ')
+								option(value=locals.MODE.indexOf('HUN'))= L('modeHUN')
 							optgroup(label=L('mcEnglish'))
-								option(value=1)= L('modeESH')
-								option(value=0)= L('modeEKT')
+								option(value=locals.MODE.indexOf('ESH'))= L('modeESH')
+								option(value=locals.MODE.indexOf('EKT'))= L('modeEKT')
 								option(value=locals.MODE.indexOf('EBB'))= L('modeEBB')
-								option(value=7)= L('modeETY')
-								option(value=11)= L('modeEDA')
-								option(value=13)= L('modeESS')
+								option(value=locals.MODE.indexOf('ETY'))= L('modeETY')
+								option(value=locals.MODE.indexOf('EDA'))= L('modeEDA')
+								option(value=locals.MODE.indexOf('ESS'))= L('modeESS')
+							optgroup(label=L('mcOther'))
+								option(value=locals.MODE.indexOf('XBB'))= L('modeXBB')
 				div.rq-info-box
 					div#game-mode-expl
 				div.rq-row
@@ -452,7 +488,19 @@ block Middle
 				div.profile-field-record= L('record')
 				div.profile-field-score= L('recordScore')
 			div#profile-record
+		div#profile-avatar-controls.dialog-bar
+			label.profile-choice
+				input#use-user-profile(type='checkbox')
+				|  모레미 대신 사용자 이미지 사용
+			select#profile-image-source(aria-label='사용할 이미지')
+				option(value='account') 계정 프로필
+				option(value='custom', disabled) 승인된 커스텀 이미지
+			input#profile-image-file(type='file',accept='image/png,image/jpeg,image/webp,image/gif')
+			button#profile-image-submit(type='button') 검수 요청
+			span#profile-image-status(role='status')
+			a#profile-image-review-link(style='display:none',href='/profile-image-review',target='_blank',rel='noopener noreferrer') 이미지 검수 관리
 		div.dialog-bar.tail-button
+			button#profile-friend-add(style='display:none', type='button') 친구 추가
 			button#profile-whisper= L('whisper')
 			button#withdraw-account(type='button', hidden=true) 회원 탈퇴
 			button#profile-shut= L('shut')
@@ -587,7 +635,7 @@ block Middle
 				div.history
 		div.game-body
 		div.game-input
-			input#game-input(placeholder=L('yourTurn')+' '+L('inputChat'), readonly)
+			input#game-input(maxlength=500, placeholder=L('yourTurn')+' '+L('inputChat'), readonly)
 	+Product('Me')
 		div.moremi.my-image
 		div.my-stat
@@ -605,7 +653,7 @@ block Middle
 		div.bar-text.my-gauge-text
 	+Product('Chat')
 		div#Chat
-		input#Talk(maxlength=200)
+		input#Talk(maxlength=500)
 		button#ChatBtn= L('send')
 	//- PARTNER_DISABLED: 파트너 배너 HTML/CSS 보존, 화면에서는 비활성화.
 		div.PartnerBox.Product(style='clear: both; float: left; width: 1000px !important; box-sizing: border-box;')

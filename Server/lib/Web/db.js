@@ -18,7 +18,9 @@
 
 const LANG = [ "ko", "en" ];
 
-var PgPool	 = require("pg").Pool;
+var pg = require("pg");
+var PgPool = pg.Pool;
+var RecoveringPgClient = require('pg/package.json').version==='8.7.1' ? require('../sub/p114-pg-client')(pg.Client) : pg.Client;
 var GLOBAL	 = require("../sub/global.json");
 var JLog	 = require("../sub/jjlog");
 var Collection = require("../sub/collection");
@@ -45,28 +47,41 @@ Pub.ready = function(isPub){
         password: GLOBAL.PG_PASSWORD,
         port: GLOBAL.PG_PORT,
         database: GLOBAL.PG_DATABASE,
-		host: GLOBAL.PG_HOST
+		host: GLOBAL.PG_HOST,
+        Client: RecoveringPgClient,
+        max: 1, // Preserve the original one-connection ordering per process.
+        connectionTimeoutMillis: 5000,
+        idleTimeoutMillis: 30000
     });
+    Pg.on('error', function(err){
+        JLog.warn("PostgreSQL idle connection discarded: " + err.message);
+    });
+    var started=false, connecting=false;
 	Redis.on('connect', function(){
 		connectPg();
 	});
 	Redis.on('error', function(err){
+        if(started){JLog.warn('Redis connection error: '+err.message);return;}
 		JLog.error("Error from Redis: " + err);
 		JLog.alert("Run with no-redis mode.");
 		Redis.quit();
 		connectPg(true);
 	});
 	function connectPg(noRedis){
-		Pg.connect(function(err, pgMain){
-			if(err){
-				JLog.error("Error when connect to PostgreSQL server: " + err.toString());
-				return;
-			}
+        if(started || connecting)return;
+        connecting=true;
+        Pg.query("SELECT 1",function(err){
+            connecting=false;
+            if(err){
+                JLog.error("Error when connect to PostgreSQL server: "+err.message);
+                setTimeout(function(){connectPg(noRedis);},3000);
+                return;
+            }
+            started=true;
 			var redisAgent = noRedis ? null : new Collection.Agent("Redis", Redis);
-			var mainAgent = new Collection.Agent("Postgres", pgMain);
+			var mainAgent = new Collection.Agent("Postgres", Pg);
 			
 			var DB = exports;
-			DB.boardQuery = (sql, params) => Pg.query(sql, params);
 			var i;
 			
 			DB.kkutu = {};
@@ -91,6 +106,7 @@ Pub.ready = function(isPub){
 			DB.ip_block = new mainAgent.Table("ip_block");
 			/* Enhanced User Block System [E] */
 			
+			DB.boardQuery = function(sql, params){ return Pg.query(sql, params); };
 			if(exports.ready) exports.ready(Redis, Pg);
 			else JLog.warn("DB.onReady was not defined yet.");
 		});
@@ -103,4 +119,8 @@ exports.createAccount = async function(sid, id) {
     if (result.rowCount) return true;
     const existing = await exports.accountPool.query('SELECT 1 FROM users WHERE _id=$1', [id]);
     return !!existing.rowCount;
+};
+
+exports.removeAvatar = function(id) {
+    require('../sub/p114-private').removeAvatar(id);
 };

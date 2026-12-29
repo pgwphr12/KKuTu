@@ -38,3 +38,5 @@ node_modules/
 /Server/lib/Web/public/roblox-oauth-review.mp4
 *.old
 *.mc-editor-original
+/Server/lib/data/p114-private/
+/Server/lib/Web/public/media/lobby-bgm/

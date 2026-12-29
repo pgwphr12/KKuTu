@@ -288,14 +288,19 @@ $(document).ready(function(){
 			if(typeof notice === 'function') notice('게스트는 일반 채팅을 사용할 수 없습니다. (/명령어는 가능)');
 			return;
 		}
-		if(o.value[0] == "/"){
+		var slashWord = !!($data.room && $data.room.opts && $data.room.opts.unknown &&
+            ($stage.game.here.is(':visible') || $data._relay) &&
+            String($data._char||'').charAt(0)==='/' && o.value.length>1 && !/\s/.test(o.value) &&
+            !/^\/(공지|뮤트|뮤트해제|밴|밴해제|ip밴|ip차단|강제참여|청소|차단|무시|id|ㄱ|ㄹ|ㄷ|ㄷㄷ|귓|답|e|ee|r|f|cls)$/i.test(o.value));
+        if(o.value[0] == "/" && !slashWord){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
 		}else{
 			if(mobileInput ? mobileInput.draft : ($stage.game.here.is(":visible") || $data._relay)){
 				o.relay = true;
 			}
-			send('talk', o);
+			if(Array.from(o.value).length>(o.relay?500:50)){notice(o.relay?'게임 입력은 최대 500자입니다.':'채팅은 최대 50자까지 보낼 수 있습니다.');return;}
+            send('talk', o);
 		}
 		if(mobileInput && mobileInput.draft){
             $stage.game.hereText.val("");
@@ -393,14 +398,7 @@ $(document).ready(function(){
 	$stage.menu.community.on('click', function(e){
 		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
-	});
-	$stage.dialog.commFriendAdd.on('click', async function(e){
-		var id = (await window.parkeolruPrompt(L['friendAddNotice']));
-		
-		if(!id) return;
-		if(!$data.users[id]) return fail(450);
-		
-		send('friendAdd', { target: id }, true);
+        if(window.kkutuFriendUI)window.kkutuFriendUI.open(true);
 	});
 	$stage.menu.newRoom.on('click', function(e){
 		var $d;
@@ -655,18 +653,37 @@ $(document).ready(function(){
 			ou: $("#only-unlock").is(":checked")
 		});
 		$.cookie('kks', JSON.stringify($data.opts));
-		var own = $data.users && $data.users[$data.id];
-		if(!$data.guest && own && own.profile){
-			var requested = $('#use-user-profile').is(':checked');
-			if(requested !== (own.profile.useMoremi === false)){
-				var desiredMoremi = !requested;
-				$data._moremiPending = { before: own.profile.useMoremi !== false, desired: desiredMoremi };
-				applyOwnMoremiChoice(desiredMoremi);
-				send('setMoremi', { enabled: desiredMoremi }, true);
-			}
-		}
 		$stage.dialog.setting.hide();
 	});
+
+    $('#use-user-profile').on('change',function(){
+        if($data.guest)return;
+        var own=$data.users[$data.id],desired=!this.checked;
+        $data._moremiPending={before:own.profile.useMoremi!==false,desired:desired};
+        applyOwnMoremiChoice(desired);
+        send('setMoremi',{enabled:desired},true);
+    });
+    $('#profile-image-source').on('change',function(){
+        var val=this.value;
+        $.ajax({url:'/profile-image/mode',method:'POST',contentType:'application/json',data:JSON.stringify({mode:val})})
+            .done(refreshAvatarChoices).fail(function(){notice('먼저 이미지를 승인받아 주세요.');refreshAvatarChoices();});
+    });
+    $('#profile-image-submit').on('click',async function(){
+        var file=$('#profile-image-file')[0].files[0],button=this;
+        if(!file || !/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size>8*1024*1024){notice('PNG/JPEG/WebP/GIF 8MB 이하 이미지를 선택해 주세요.');return;}
+        button.disabled=true;
+        var url=URL.createObjectURL(file);
+        try{
+            var image=new Image();image.src=url;await image.decode();
+            var canvas=document.createElement('canvas');canvas.width=canvas.height=192;
+            var ctx=canvas.getContext('2d'),side=Math.min(image.width,image.height);
+            ctx.drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,192,192);
+            var png=canvas.toDataURL('image/png').split(',')[1];
+            await $.ajax({url:'/profile-image/upload',method:'POST',contentType:'application/json',data:JSON.stringify({png:png})});
+            notice('프로필 이미지 검수를 요청했습니다.');
+        }catch(e){notice('이미지 등록에 실패했습니다. 다른 사진으로 시도해 주세요.');}
+        finally{URL.revokeObjectURL(url);button.disabled=false;refreshAvatarChoices();}
+    });
 	$stage.dialog.profileLevel.on('click', function(e){
 		$("#PracticeDiag .dialog-title").html(L['robot']);
 		var bot = $data.robots[$data._profiled];

@@ -24,6 +24,11 @@ var https = require('https');
 var HTTPS_Server;
 // var Heapdump = require("heapdump");
 var KKuTu = require('./kkutu');
+var Moderation = require('./p114-admin');
+var ProfileStore = require('../sub/p114-private');
+var SessionGuard = require('../sub/p114-session');
+var FriendService = require('./p114-friends');
+var Friends;
 var GLOBAL = require("../sub/global.json");
 var Const = require("../const");
 var JLog = require('../sub/jjlog');
@@ -130,8 +135,7 @@ function processAdmin(id, value){
 	});
 	switch(cmd){
 		case "yell":
-			KKuTu.publish('yell', { value: value });
-			return null;
+            return null;
 		case "kill":
 			if(temp = DIC[value]){
 				temp.socket.send('{"type":"error","code":410}');
@@ -290,6 +294,11 @@ Cluster.on('message', function(worker, msg){
 			if(DIC[msg.target]) DIC[msg.target].socket.close();
 			break;
 		case "invite":
+            var inviteRoom = ROOM[msg.place];
+            if(!inviteRoom || inviteRoom.master!==msg.id || inviteRoom.gaming || inviteRoom.players.length>=inviteRoom.limit){
+                worker.send({type:"invite-error",target:msg.id,code:429});
+                break;
+            }
 			if(!DIC[msg.target]){
 				worker.send({ type: "invite-error", target: msg.id, code: 417 });
 				break;
@@ -302,12 +311,18 @@ Cluster.on('message', function(worker, msg){
 				worker.send({ type: "invite-error", target: msg.id, code: 422 });
 				break;
 			}
-			if(DIC[msg.target]._invited){
+			if(DIC[msg.target]._invited && DIC[msg.target]._invitedUntil>Date.now()){
 				worker.send({ type: "invite-error", target: msg.id, code: 419 });
 				break;
 			}
 			DIC[msg.target]._invited = msg.place;
-			DIC[msg.target].send('invited', { from: msg.place });
+            DIC[msg.target]._invitedUntil=Date.now()+120000;
+            DIC[msg.target]._invitedBy=msg.id;
+            DIC[msg.target].send('invited',{
+                from:msg.place, sender:msg.id, senderName:DIC[msg.id]&&DIC[msg.id].profile.title,
+                title:inviteRoom.title, expires:DIC[msg.target]._invitedUntil
+            });
+            if(DIC[msg.id])DIC[msg.id].send('friendNotice',{value:'방 초대를 보냈습니다.'});
 			break;
 		case "room-reserved":
 			// Room worker가 RESERVED 등록을 끝낸 뒤 클라이언트에게 접속 지시.
@@ -391,7 +406,7 @@ Cluster.on('message', function(worker, msg){
 exports.init = function(_SID, CHAN){
 	SID = _SID;
 	MainDB = require('../Web/db');
-	MainDB.ready = function(){
+	MainDB.ready = function(redis,pgPool){
         // Revoke all game connections whose login was deleted, including other devices.
         setInterval(function(){
             const clients = Object.values(DIC).filter(c => c.accountSession && !c.guest);
@@ -404,6 +419,16 @@ exports.init = function(_SID, CHAN){
                 }
             });
         }, 2000);
+        Friends = new FriendService(pgPool,DIC,SID,JLog);
+        setInterval(function(){
+            for(var id in DIC){
+                var client=DIC[id];
+                if(!client || client.guest || !client.profile)continue;
+                if(!Moderation.allowed(client))continue;
+                var avatar=ProfileStore.publicAvatar(client.id);
+                if((client.profile.customAvatar||'') !== avatar)client.updateProfile({customAvatar:avatar});
+            }
+        },3000);
 		JLog.success("Master DB is ready.");
 		
 		MainDB.users.update([ 'server', SID ]).set([ 'server', "" ]).on();
@@ -441,13 +466,21 @@ exports.init = function(_SID, CHAN){
 				socket.send(`{ "type": "error", "code": "full" }`);
 				return;
 			}
-			MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
-				$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
+			var requested=SessionGuard.key(key);
+            key=requested.id;
+            SessionGuard.lookup(MainDB,key,function(profile){
+                if(socket.readyState!==1)return;
+                if(requested.required && !SessionGuard.authenticated(profile))return SessionGuard.reject(socket);
+                $c = new KKuTu.Client(socket, profile, key);
 				$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
 				/* Enhanced User Block System [S] */
 				$c.remoteAddress = Const.WAF
 					? (info.headers['cf-connecting-ip'] || info.headers['x-forwarded-for'] || info.connection.remoteAddress)
 					: (GLOBAL.USER_BLOCK_OPTIONS.USE_X_FORWARDED_FOR ? (info.headers['x-forwarded-for'] || info.connection.remoteAddress) : info.connection.remoteAddress);
+                $c.legacyRemoteAddress = $c.remoteAddress;
+                $c.remoteAddress = ProfileStore.address(info);
+                if(!Moderation.allowed($c))return;
+
 				/* Enhanced User Block System [E] */
 				
 				if(DIC[$c.id]){
@@ -468,10 +501,10 @@ exports.init = function(_SID, CHAN){
 				}
 				/* Enhanced User Block System [S] */
 				if(GLOBAL.USER_BLOCK_OPTIONS.USE_MODULE && ((GLOBAL.USER_BLOCK_OPTIONS.BLOCK_IP_ONLY_FOR_GUEST && $c.guest) || !GLOBAL.USER_BLOCK_OPTIONS.BLOCK_IP_ONLY_FOR_GUEST)){
-					MainDB.ip_block.findOne([ '_id', $c.remoteAddress ]).on(function($body){
+					MainDB.ip_block.findOne([ '_id', $c.legacyRemoteAddress ]).on(function($body){
 						if ($body && $body.reasonBlocked) {
 							if($body.ipBlockedUntil < Date.now()) {
-								MainDB.ip_block.update([ '_id', $c.remoteAddress ]).set([ 'ipBlockedUntil', 0 ], [ 'reasonBlocked', null ]).on();
+								MainDB.ip_block.update([ '_id', $c.legacyRemoteAddress ]).set([ 'ipBlockedUntil', 0 ], [ 'reasonBlocked', null ]).on();
 								JLog.info(`IP 주소 ${$c.remoteAddress}의 이용제한이 해제되었습니다.`);
 							}
 							else {
@@ -537,7 +570,7 @@ exports.init = function(_SID, CHAN){
 						// JLog.info("Black user #" + $c.id);
 					}
 				});
-			});
+			},function(){SessionGuard.reject(socket);});
 		});
 		Server.on('error', function (err) {
 			JLog.warn("Error on ws: " + err.toString());
@@ -565,6 +598,7 @@ function joinNewUser($c) {
 		caj: $c._checkAjae ? true : false
 	});
 	narrateFriends($c.id, $c.friends, "on");
+    if(Friends && !$c.guest)Friends.refresh($c);
 	KKuTu.publish('conn', {user: $c.getData()});
 
 	JLog.info("New user #" + $c.id);
@@ -602,6 +636,7 @@ KKuTu.onClientMessage = function ($c, msg) {
 };
 
 function processClientRequest($c, msg) {
+    if(!Moderation.allowed($c))return;
 	var stable = true;
 	var temp;
 	var now = (new Date()).getTime();
@@ -613,12 +648,11 @@ function processClientRequest($c, msg) {
 	}
 	
 	switch (msg.type) {
-		case 'yell':
-			if (!msg.value) return;
-			if (!$c.admin) return;
-
-			$c.publish('yell', {value: msg.value});
-			break;
+		case 'adminCommand':
+            if($c.admin)Moderation.execute($c,msg.value,DIC,KKuTu.publish);
+            break;
+        case 'yell':
+            return;
 		case 'refresh':
 			$c.refresh();
 			break;
@@ -630,7 +664,8 @@ function processClientRequest($c, msg) {
 				$c.send('error', {code: 401});
 				return;
 			}
-			msg.value = msg.value.substr(0, 200);
+			if(typeof msg.value !== 'string')return;
+            if(!Moderation.chat($c,msg.value))return;
 			// 관리자 #명령은 채팅이 아니므로 링크 검사 대상에서 제외한다.
 			if (!($c.admin && msg.value.charAt(0) == "#") && rejectBlockedChatLink($c, msg.value)) return;
 			if ($c.admin) {
@@ -654,43 +689,15 @@ function processClientRequest($c, msg) {
 				$c.chat(msg.value);
 			}
 			break;
+		case 'friendList':
 		case 'friendAdd':
-			if (!msg.target) return;
-			if ($c.guest) return;
-			if ($c.id == msg.target) return;
-			if (Object.keys($c.friends).length >= 100) return $c.sendError(452);
-			if (temp = DIC[msg.target]) {
-				if (temp.guest) return $c.sendError(453);
-				if ($c._friend) return $c.sendError(454);
-				$c._friend = temp.id;
-				temp.send('friendAdd', {from: $c.id});
-			} else {
-				$c.sendError(450);
-			}
-			break;
 		case 'friendAddRes':
-			if (!(temp = DIC[msg.from])) return;
-			if (temp._friend != $c.id) return;
-			if (msg.res) {
-				// $c와 temp가 친구가 되었다.
-				$c.addFriend(temp.id);
-				temp.addFriend($c.id);
-			}
-			temp.send('friendAddRes', {target: $c.id, res: msg.res});
-			delete temp._friend;
-			break;
+        case 'friendCancel':
+        case 'friendDenyAll':
 		case 'friendEdit':
-			if (!$c.friends) return;
-			if (!$c.friends[msg.id]) return;
-			$c.friends[msg.id] = (msg.memo || "").slice(0, 50);
-			$c.flush(false, false, true);
-			$c.send('friendEdit', {friends: $c.friends});
-			break;
 		case 'friendRemove':
-			if (!$c.friends) return;
-			if (!$c.friends[msg.id]) return;
-			$c.removeFriend(msg.id);
-			break;
+            if(Friends && !$c.guest)Friends.handle($c,msg);
+            break;
 		case 'enter':
 		case 'setRoom':
 			if ($c.guest && (msg.type === 'setRoom' || !msg.id)) {
@@ -737,16 +744,21 @@ function processClientRequest($c, msg) {
 			}
 			break;
 		case 'inviteRes':
-			if (!(temp = ROOM[msg.from])) return;
-			if (!GUEST_PERMISSION.inviteRes) if ($c.guest) return;
-			if ($c._invited != msg.from) return;
-			if (msg.res) {
-				$c.enter({id: $c._invited}, false, true);
-			} else {
-				if (DIC[temp.master]) DIC[temp.master].send('inviteNo', {target: $c.id});
-			}
-			delete $c._invited;
-			break;
+            if($c._invited == null || Number($c._invited)!==Number(msg.from) || typeof msg.res!=='boolean')return;
+            var invitedRoom=$c._invited,inviteOwner=$c._invitedBy,expires=$c._invitedUntil;
+            delete $c._invited;delete $c._invitedBy;delete $c._invitedUntil;
+            var roomToJoin=ROOM[invitedRoom];
+            if(Date.now()>expires || !roomToJoin || roomToJoin.master!==inviteOwner || roomToJoin.gaming){
+                return $c.send('friendNotice',{value:'초대가 만료되었거나 방을 이용할 수 없습니다.'});
+            }
+            if(!GUEST_PERMISSION.inviteRes && $c.guest)return;
+            if(msg.res){
+                if($c.place)return $c.send('friendNotice',{value:'로비에서 방 초대를 수락해 주세요.'});
+                $c.enter({id:invitedRoom},false,true);
+            }else if(DIC[inviteOwner]){
+                DIC[inviteOwner].send('friendNotice',{value:'방 초대가 거절되었습니다.'});
+            }
+            break;
 		/* 망할 셧다운제
 		case 'caj':
 			if(!$c._checkAjae) return;

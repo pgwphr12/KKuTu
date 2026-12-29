@@ -249,3 +249,8 @@
   background: #e5e8e2;
   border-color: #ccd1c9;
 }
+
+#SettingDiag #server-lobby-bgm-row .setting-desc{overflow-wrap:anywhere}
+#SettingDiag #server-lobby-bgm-row.is-disabled .setting-label,
+#SettingDiag #server-lobby-bgm-row.is-disabled .setting-desc{opacity:.55}
+#SettingDiag #server-lobby-bgm:disabled{opacity:.55;cursor:not-allowed}

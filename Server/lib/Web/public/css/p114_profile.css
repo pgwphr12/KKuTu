@@ -1,0 +1,52 @@
+
+#ProfileDiag,#DressDiag{height:auto!important;max-height:calc(100vh - 28px);overflow:hidden;box-sizing:border-box}
+#ProfileDiag .dialog-body,#DressDiag .dialog-body{display:flow-root;max-height:calc(100vh - 85px);overflow-y:auto;overflow-x:hidden;box-sizing:border-box}
+#ProfileDiag .tail-button,#DressDiag .tail-button{clear:both;display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;float:none;width:100%;box-sizing:border-box;padding:6px}
+#ProfileDiag .tail-button button,#DressDiag .tail-button button{float:none;margin:0;width:auto;min-width:75px;height:auto;min-height:30px;padding:5px 9px;white-space:nowrap;box-sizing:border-box}
+#ProfileDiag #profile-avatar-controls{float:none;clear:both;width:100%;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:7px;padding:8px 5px;border-top:1px solid #ccd8c7}
+#ProfileDiag #profile-avatar-controls .profile-choice{grid-column:1/-1;display:flex;align-items:center;gap:5px;white-space:normal}
+#ProfileDiag #profile-avatar-controls .profile-choice input{float:none;width:auto;height:auto}
+#ProfileDiag #profile-image-source,#ProfileDiag #profile-image-file{float:none;width:100%;height:auto;min-width:0;box-sizing:border-box;grid-column:1/-1}
+#ProfileDiag #profile-image-submit{float:none;width:auto;height:auto;padding:5px}
+#ProfileDiag #profile-image-status{font-size:12px;align-self:center;overflow-wrap:anywhere}
+#ProfileDiag #profile-image-review-link{grid-column:1/-1;text-decoration:underline}
+#DressDiag .dialog-bar{box-sizing:border-box;max-width:100%}
+#DressDiag #dress-goods{max-width:100%}
+@media(max-width:640px){#ProfileDiag,#DressDiag{max-width:calc(100vw - 16px)}}
+
+/* Fixed header geometry for dialogs whose content can grow or shrink. */
+#ProfileDiag > .dialog-head,
+#DressDiag > .dialog-head,
+#CommunityDiag > .dialog-head {
+  display:flex!important;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  box-sizing:border-box!important;
+  min-height:26px!important;
+  height:auto!important;
+  padding:4px 8px!important;
+}
+#ProfileDiag > .dialog-head > .dialog-title,
+#DressDiag > .dialog-head > .dialog-title,
+#CommunityDiag > .dialog-head > .dialog-title {
+  float:none!important;
+  width:auto!important;
+  max-width:none!important;
+  min-width:0;
+  flex:1 1 0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+#ProfileDiag > .dialog-head > .closeBtn,
+#DressDiag > .dialog-head > .closeBtn,
+#CommunityDiag > .dialog-head > .closeBtn {
+  position:static!important;
+  float:none!important;
+  flex:0 0 12px;
+  width:12px!important;
+  height:12px!important;
+  margin:0!important;
+  align-self:center;
+}

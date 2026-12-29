@@ -47,13 +47,9 @@ function getLanguage(locale, page, shop){
 }
 function page(req, res, file, data){
 	if(data == undefined)	data = {};
-	if(req.session.createdAt){
-		if(new Date() - req.session.createdAt > 3600000){
-			delete req.session.profile;
-		}
-	}else{
-		req.session.createdAt = new Date();
-	}
+	// Login state is verified by the web route and DB, not by page rendering.
+    // Do not erase a successfully synchronized account while rendering the game.
+    if(!req.session.createdAt)req.session.createdAt=Date.now();
 	var addr = req.ip || "";
 	var sid = req.session.id || "";
 	

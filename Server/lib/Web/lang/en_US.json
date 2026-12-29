@@ -122,6 +122,10 @@
     "login": "로그인"
   },
   "kkutu": {
+    "turnError_488": "Only Korean, English, digits and + - * / . are allowed.",
+    "class_INJEONG": "Injeong",
+    "class_0": "No part of speech",
+    "mcOther": "Other",
     "title": "글자로 놀자! 파얼끄투",
     "version": "P1.1.9",
     "meta_desc": "온라인 끝말잇기, 앞말잇기, 자음퀴즈, 십자말풀이, 타자 대결까지! 끄투에서 어휘력의 제왕이 되어 보세요.",

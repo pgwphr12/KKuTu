@@ -159,6 +159,7 @@ function finishKkutugameLogin(req, res, userInfo, accessToken, oauthConfig) {
             if ($body && $body.nickname) profile.nickname = profile.title = profile.name = $body.nickname;
             profile.sid = req.session.id;
             req.session.profile = profile;
+            req.session.createdAt=Date.now();
             req.session.admin = GLOBAL.ADMIN.includes(profile.id);
             req.session.authType = profile.authType;
 
@@ -174,33 +175,26 @@ function finishKkutugameLogin(req, res, userInfo, accessToken, oauthConfig) {
                     }
                     res.redirect('/');
                 });
+            },null,function(){
+                revokeKkutugameToken(accessToken,oauthConfig,function(){res.redirect('/loginfail');});
             });
+        },null,function(){
+            revokeKkutugameToken(accessToken,oauthConfig,function(){res.redirect('/loginfail');});
         });
     });
 }
 
 function process(req, accessToken, MainDB, $p, done) {
     $p.token = accessToken;
-    $p.sid = req.session.id;
-
-    let now = Date.now();
-    $p.sid = req.session.id;
-    req.session.admin = GLOBAL.ADMIN.includes($p.id);
-    req.session.authType = $p.authType;
-    
-    MainDB.users.findOne([ '_id', $p.id ]).on(($body) => {
-        req.session.profile = $p;
-		if($body){
-			if($body.nickname && $body.nickname != null) $p.nickname = $p.title = $p.name = $body.nickname;
-		};
-        MainDB.users.update([ '_id', $p.id ]).set([ 'lastLogin', now ]).on();
-		MainDB.session.upsert([ '_id', req.session.id ]).set({
-			'profile': $p,
-			'createdAt': now
-		}).on();
+    // Passport may regenerate the session after done(). Compose the profile
+    // first, then let its callback save the final session ID exactly once.
+    MainDB.users.findOne(['_id',$p.id]).on(function(row){
+        if(row && row.nickname)$p.nickname=$p.title=$p.name=row.nickname;
+        MainDB.users.update(['_id',$p.id]).set(['lastLogin',Date.now()]).on();
+        done(null,$p);
+    },null,function(err){
+        done(err instanceof Error?err:new Error('Unable to read account profile'));
     });
-
-    done(null, $p);
 }
 
 exports.run = (Server, page) => {
@@ -239,6 +233,7 @@ exports.run = (Server, page) => {
 
 					profile.sid = req.session.id;
 					req.session.profile = profile;
+                    req.session.createdAt=Date.now();
 					req.session.admin = GLOBAL.ADMIN.includes(profile.id);
 					req.session.authType = profile.authType;
 
@@ -249,10 +244,11 @@ exports.run = (Server, page) => {
 						req.session.save(function(err){
 							if(err){
 								JLog.warn('Login session save failed: ' + err.toString());
+                                return res.redirect('/loginfail');
 							}
 							res.redirect('/');
 						});
-					});
+					},null,function(){res.redirect('/loginfail');});
 				}
 			)
 			passport.use(new auth.config.strategy(auth.strategyConfig, auth.strategy(process, MainDB /*, Ajae */)));

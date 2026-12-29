@@ -1,0 +1,13 @@
+/* Both original eye and mouth placeholder images are fully transparent.
+   Hide those layers while retaining all equipped item data. */
+.zzutu-moremi > .moremi-trollface {
+    display: none !important;
+    pointer-events: none;
+}
+html.zzutu-trollface-active .zzutu-moremi > .moremi-eye,
+html.zzutu-trollface-active .zzutu-moremi > .moremi-mouth {
+    visibility: hidden !important;
+}
+html.zzutu-trollface-active .zzutu-moremi > .moremi-trollface {
+    display: block !important;
+}

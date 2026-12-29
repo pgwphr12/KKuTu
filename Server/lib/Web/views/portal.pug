@@ -21,7 +21,7 @@ block Subject
 
 block CSS
 	link(rel='stylesheet', href='/css/in_game_kkutu.css')
-	link(rel='stylesheet', href='/css/in_portal.css')
+	link(rel='stylesheet', href='/css/in_portal.css?v=116-board1')
 
 block Middle
 	span#portal-authenticated(style='display: none;')= locals.authenticated ? '1' : ((locals.session && locals.session.profile) ? '1' : '0')
@@ -37,16 +37,8 @@ block Middle
 			img.jjoObj.jjoEyeR(src='/img/jjoeyeR.png', style='left: -70px;')
 			div.jjoDisplayBar(style='width: 325px; height: 85px;')
 				button#game-start.jjo-display(type='button')= L('gameStart')
-	div.portal-side(style='float: right; margin-top: -120px; width: 50%;')
-		div.server-list-box
-			h3.server-list-title
-				a#server-refresh
-					+FA('refresh')
-					+Expl(L('serverRefresh'))
-				label= L('serverList')
-				label#server-total(style='color: #AAA; font-size: 13px;')
-			div#server-list
-		div.portal-link-grid
+	div.portal-side.portal-side-desktop
+		div.portal-link-grid.portal-shortcuts
 			a.portal-main-link.link-terms(href='/legal/agreement') 이용약관
 			a.portal-main-link.link-privacy(href='/legal/privacy') 개인정보<br>처리방침
 			a.portal-main-link.link-policy(href='javascript:void(0)', title='운영 정책 주소 미설정') 운영 정책
@@ -55,7 +47,16 @@ block Middle
 			a.portal-main-link.link-wordsource(href='/legal/word-sources') 단어 출처 안내
 			a.portal-main-link.link-update(href='#kkutu-bulletin') 업데이트
 			a.portal-main-link.link-discord(href='javascript:void(0)', title='디스코드 주소 미설정') 디스코드
-			a.portal-main-link.link-requests(style="background:#276564;grid-column: 1 / -1" href='/wordportal') 단어·주제 요청
+			a.portal-main-link.link-board(style="grid-column: span 2" href='/board') 게시판
+			a.portal-main-link.link-requests(style="background:#276564;grid-column: span 2" href='/wordportal') 단어·주제 요청
+		div.server-list-box
+			h3.server-list-title
+				a#server-refresh
+					+FA('refresh')
+					+Expl(L('serverRefresh'))
+				label= L('serverList')
+				label#server-total(style='color: #AAA; font-size: 13px;')
+			div#server-list
 	div(style='float: left; width: calc(100% - 4px); border: 2px solid #CCC; margin-top: 10px; background-color: #EEE;')
 		iframe#kkutu-bulletin(width='100%', height='400px', src='/kkutu_bulletin.html')
 	//- PARTNER_DISABLED: 파트너 영역 비활성화. 아래 블록을 원래 들여쓰기로 복구하면 재활성화됩니다.

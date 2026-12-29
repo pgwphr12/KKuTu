@@ -111,7 +111,7 @@ exports.roundReady = function(){
 		my.byMaster('roundReady', {
 			seq: my.game.seq
 		}, true);
-		setTimeout(my.turnStart, 2400);
+		setTimeout(my.turnStart, my.getRoundReadyDelay());
 	}else{
 		my.roundEnd();
 	}

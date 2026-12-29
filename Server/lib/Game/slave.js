@@ -40,6 +40,9 @@ var KKuTu = require('./kkutu');
 var Lizard = require('../sub/lizard');
 var MainDB = require('../Web/db');
 var JLog = require('../sub/jjlog');
+var Moderation = require('./p114-admin');
+var ProfileStore = require('../sub/p114-private');
+var SessionGuard = require('../sub/p114-session');
 var GLOBAL = require('../sub/global.json');
 
 var DIC = {};
@@ -154,9 +157,11 @@ process.on('message', function(msg){
 			if(!RESERVED[msg.session]){
 				RESERVED[msg.session] = {
 					profile: msg.profile,
+                    expectedUserId: msg.target,
 					room: msg.room,
 					spec: msg.spec,
 					pass: msg.pass,
+                    forceJoin: msg.forceJoin === true,
 					_expiration: setTimeout(function(tg, create){
 						process.send({ type: "room-expired", id: msg.room.id, create: create });
 						delete RESERVED[tg];
@@ -186,7 +191,8 @@ MainDB.ready = function(){
 };
 Server.on('connection', function(socket, info){
 	var chunk = info.url.slice(1).split('&');
-	var key = chunk[0];
+	var requested = SessionGuard.key(chunk[0]);
+    var key = requested.id;
 	var reserve = RESERVED[key] || {}, room;
 	var $c;
 	
@@ -211,16 +217,25 @@ Server.on('connection', function(socket, info){
 		socket.close();
 		return;
 	}
-	MainDB.session.findOne([ '_id', key ]).limit([ 'profile', true ]).on(function($body){
-		$c = new KKuTu.Client(socket, $body ? $body.profile : null, key);
+	SessionGuard.lookup(MainDB,key,function(profile){
+        if(socket.readyState!==1)return;
+        if(requested.required && !SessionGuard.authenticated(profile))return SessionGuard.reject(socket);
+        var actualId=profile?profile.id:'guest__'+key;
+        if(reserve.expectedUserId && actualId!==reserve.expectedUserId)return SessionGuard.reject(socket);
+        $c = new KKuTu.Client(socket, profile, key);
 		$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
+        $c.forceJoin = $c.admin && reserve.forceJoin === true;
 		
 		/* Enhanced User Block System [S] */
 		$c.remoteAddress = Const.WAF
 					? (info.headers['cf-connecting-ip'] || info.headers['x-forwarded-for'] || info.connection.remoteAddress)
 					: (GLOBAL.USER_BLOCK_OPTIONS.USE_X_FORWARDED_FOR ? (info.headers['x-forwarded-for'] || info.connection.remoteAddress) : info.connection.remoteAddress);
+                $c.legacyRemoteAddress = $c.remoteAddress;
+                $c.remoteAddress = ProfileStore.address(info);
+                if(!Moderation.allowed($c))return;
+
 		if(GLOBAL.USER_BLOCK_OPTIONS.USE_MODULE && ((GLOBAL.USER_BLOCK_OPTIONS.BLOCK_IP_ONLY_FOR_GUEST && $c.guest) || !GLOBAL.USER_BLOCK_OPTIONS.BLOCK_IP_ONLY_FOR_GUEST)){
-			MainDB.ip_block.findOne([ '_id', $c.remoteAddress ]).on(function($body){
+			MainDB.ip_block.findOne([ '_id', $c.legacyRemoteAddress ]).on(function($body){
 				if ($body && $body.reasonBlocked) {
 					$c.socket.send(JSON.stringify({
 						type: 'error',
@@ -263,7 +278,7 @@ Server.on('connection', function(socket, info){
 				$c.socket.close();
 			}
 		});
-	});
+	},function(){SessionGuard.reject(socket);});
 });
 Server.on('error', function(err){
 	JLog.warn("Error on ws: " + err.toString());
@@ -274,17 +289,14 @@ KKuTu.onClientMessage = function($c, msg){
 	var now = (new Date()).getTime();
 	
 	if(!msg) return;
+    if(!Moderation.allowed($c))return;
 	
 	switch(msg.type){
 		case 'heartbeat':
 			$c._lastHeartbeat = Date.now();
 			return;
 		case 'yell':
-			if(!msg.value) return;
-			if(!$c.admin) return;
-			
-			$c.publish('yell', { value: msg.value });
-			break;
+            return;
 		case 'refresh':
 			$c.refresh();
 			break;
@@ -296,12 +308,14 @@ KKuTu.onClientMessage = function($c, msg){
 				$c.send('error', { code: 401 });
 				return;
 			}
-			msg.value = msg.value.substr(0, 200);
+			if(typeof msg.value !== 'string')return;
+            if(msg.relay && Array.from(msg.value).length>500)return $c.send('adminResult',{value:'게임 입력은 최대 500자입니다.'});
 			if(msg.relay){
 				if($c.subPlace) temp = $c.pracRoom;
 				else if(!(temp = ROOM[$c.place])) return;
 				if(!temp.gaming) return;
 				if(temp.game.late){
+                    if(!Moderation.chat($c,msg.value))return;
 					if($c.guest) return $c.sendError(401);
 					if(rejectBlockedChatLink($c, msg.value)) return;
 					$c.chat(msg.value);
@@ -309,6 +323,7 @@ KKuTu.onClientMessage = function($c, msg){
 					temp.submit($c, msg.value, msg.data);
 				}
 			}else{
+                if(!Moderation.chat($c,msg.value))return;
 				if($c.admin){
 					if(msg.value.charAt() == "#"){
 						process.send({ type: "admin", id: $c.id, value: msg.value });
@@ -380,7 +395,11 @@ KKuTu.onClientMessage = function($c, msg){
 			
 			$c.leave();
 			break;
-		case 'ready':
+		case 'roundIntroPreference':
+            // The client reports its applied sound pack, never a custom delay.
+            $c.zzutuRoundIntro = msg.extended === true;
+            return;
+        case 'ready':
 			if(!$c.place) return;
 			if(!GUEST_PERMISSION.ready) if($c.guest) return;
 			
@@ -419,14 +438,8 @@ KKuTu.onClientMessage = function($c, msg){
 			}
 			break;
 		case 'inviteRes':
-			if(!(temp = ROOM[msg.from])) return;
-			if(!GUEST_PERMISSION.inviteRes) if($c.guest) return;
-			if(msg.res){
-				$c.enter({ id: msg.from }, false, true);
-			}else{
-				if(DIC[temp.master]) DIC[temp.master].send('inviteNo', { target: $c.id });
-			}
-			break;
+            // Only the master can validate a pending invitation and reserve its room.
+            return;
 		case 'form':
 			if(!msg.mode) return;
 			if(!ROOM[$c.place]) return;

@@ -30,6 +30,7 @@ var Parser	 = require("body-parser");
 var DDDoS	 = require("dddos");
 var Server	 = Express();
 var DB		 = require("./db");
+var SessionGuard = require("../sub/p114-session");
 //볕뉘 수정 구문삭제 (28)
 var JLog	 = require("../sub/jjlog");
 var WebInit	 = require("../sub/webinit");
@@ -50,7 +51,7 @@ var Language = {
 };
 //볕뉘 수정
 var ROUTES = [
-	"major", "consume", "admin", "login"
+	"major", "consume", "admin", "login", "p114-profile", "p115-board"
 ];
 //볕뉘 수정 끝
 var page = WebInit.page;
@@ -298,28 +299,43 @@ withdraw.run(Server, DB);
 ROUTES.forEach(function(v){
 	require(`./routes/${v}`).run(Server, WebInit.page);
 });
-require('./routes/wordportal').run(Server, WebInit.page);
+require('./routes/wordportal').run(Server, WebInit.page, require('./routes/p115-board').actor);
 Server.get("/", function(req, res){
 	var server = req.query.server;
 	var wantsGame = (server !== undefined && Const.MAIN_PORTS[server]);
+    var moderationIp = require("../sub/p114-private").address(req);
 
-	DB.session.findOne([ '_id', req.session.id ]).on(function($ses){
-		// DB 세션이 잠깐 누락되어도 Express 로그인 세션이 살아 있으면
-		// 로그인 사용자를 게스트로 떨어뜨리지 않고 즉시 복구한다.
-		if(global.isPublic){
-			onFinish($ses);
-		}else{
-			if($ses && $ses.profile) $ses.profile.sid = $ses._id;
-			onFinish($ses);
-		}
-	});
+    function databaseFailure(){
+        JLog.warn('Unable to verify game login session.');
+        res.status(503).send('로그인 세션을 확인할 수 없습니다. 잠시 후 새로고침해 주세요.');
+    }
+    SessionGuard.lookup(DB,req.session.id,function(dbProfile){
+        var expressProfile=SessionGuard.profileOf({profile:req.session.profile});
+        var profile=SessionGuard.authenticated(dbProfile) && expressProfile && expressProfile.id===dbProfile.id
+            ? expressProfile : dbProfile;
+        if(SessionGuard.authenticated(profile)){
+            // Renew the exact signed session ID before returning an authenticated game page.
+            const saved = Object.assign({}, profile, {sid:req.session.id});
+            return DB.session.update(['_id',req.session.id]).set({profile:saved,createdAt:Date.now()}).on(function(){
+                req.session.profile=saved;
+                req.session.save(function(err){
+                    if(err)return databaseFailure();
+                    onFinish({profile:saved});
+                });
+            },null,databaseFailure);
+        }
+        onFinish(null);
+    },databaseFailure);
 
 	function onFinish($doc){
 		var id = req.session.id;
-		var authenticated = !!($doc && $doc.profile && $doc.profile.id && !$doc.profile.guest && !$doc.profile.federationGuest && !/^guest:/.test($doc.profile.id));
+		var authenticated = SessionGuard.authenticated($doc && $doc.profile);
 		// 게스트도 일반 게임 서버에 접속할 수 있습니다.
         // /unified/join 의 별도 로그인 정책은 이 라우트에서 변경하지 않습니다.
         var loginRequired = false;
+        var ipPolicy=require("../sub/p114-private").read('ips',moderationIp);
+        if(wantsGame && ipPolicy.banned)return res.status(403).send('이 IP는 게임 이용이 제한되었습니다.');
+        if(wantsGame && ipPolicy.loginOnly && !authenticated)return res.redirect('/login');
 
 		if(authenticated){
 			$doc.profile.sid = req.session.id;
@@ -336,7 +352,7 @@ Server.get("/", function(req, res){
 			'_page': "kkutu",
 			'loginRequired': loginRequired,
 			'authenticated': authenticated,
-			'_id': id,
+			'_id': wantsGame && authenticated ? 'auth-' + id : id,
 			'PORT': Const.WAF_GATEWAY ? (Const.EDGE_PORT || 443) : ((Const.MASTER_PORTS && Const.MASTER_PORTS[server]) || Const.MAIN_PORTS[server]),
 			'ROOM_PORT': Const.WAF_GATEWAY ? (Const.EDGE_PORT || 443) : Const.ROOM_PORTS[server],
 			'HOST': req.hostname,
@@ -363,6 +379,26 @@ Server.get("/", function(req, res){
 });
 
 // 사운드팩 목록: /media/kkutu/<팩이름>/ 폴더를 자동 탐색
+// Separate server-provided lobby tracks. The folder is not a sound pack.
+Server.get("/lobby-bgms", async function(req,res){
+    const dir=path.join(__dirname,"public","media","lobby-bgm");
+    res.setHeader("Cache-Control","no-store");
+    try{
+        const entries=await fs.promises.readdir(dir,{withFileTypes:true});
+        const rows=await Promise.all(entries.filter(entry=>entry.isFile()&&!entry.name.startsWith(".")&&/\.(mp3|ogg|wav)$/i.test(entry.name)).map(async entry=>{
+            try{
+                const info=await fs.promises.stat(path.join(dir,entry.name));
+                if(!info.size)return null;
+                return {id:entry.name,name:entry.name.replace(/\.(mp3|ogg|wav)$/i,""),url:"/media/lobby-bgm/"+encodeURIComponent(entry.name)+"?v="+Math.floor(info.mtimeMs)+"-"+info.size};
+            }catch(e){return null;}
+        }));
+        res.json(rows.filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name,"ko",{numeric:true})));
+    }catch(error){
+        if(error.code==="ENOENT")return res.json([]);
+        JLog.warn("Unable to list server lobby BGM: "+error.message);
+        res.status(503).json([]);
+    }
+});
 Server.get("/soundpacks", function(req, res){
 	var baseDir = path.join(__dirname, "public", "media", "kkutu");
 	fs.readdir(baseDir, function(err, files){

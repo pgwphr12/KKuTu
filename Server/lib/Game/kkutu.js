@@ -31,6 +31,7 @@ var DIC;
 var ROOM;
 var _rid;
 var Rule;
+var ProfileStore = require('../sub/p114-private');
 var guestProfiles = [];
 var CHAN;
 var channel = process.env['CHANNEL'] || 0;
@@ -389,7 +390,7 @@ exports.Client = function(socket, profile, sid){
 	};
 	my.chat = function(msg, code){
 		if(my.guest) return my.sendError(401);
-		if(my.noChat) return my.send('chat', { notice: true, code: 443 });
+		if(!require('./p114-admin').chat(my,String(msg)))return;
 		my.publish('chat', { value: ContentFilter.mask(msg), notice: code ? true : false, code: code });
 	};
 	my.checkExpire = function(){
@@ -437,7 +438,8 @@ exports.Client = function(socket, profile, sid){
 			if(my.profile) my.profile.exordial = profile.exordial;
 		}
 		// Account-level public avatar preference, synchronized to every client.
-		if(typeof profile.useMoremi === 'boolean' && my.profile){
+		if(typeof profile.customAvatar === 'string' && my.profile)my.profile.customAvatar=profile.customAvatar;
+        if(typeof profile.useMoremi === 'boolean' && my.profile){
 			my.profile.useMoremi = profile.useMoremi;
 		}
 
@@ -502,6 +504,7 @@ exports.Client = function(socket, profile, sid){
 			my.useMoremi = ($user.useMoremi !== false);
 			if(my.profile){
 				my.profile.useMoremi = my.useMoremi;
+                my.profile.customAvatar=ProfileStore.publicAvatar(my.id);
 				my.profile.nickname = my.nickname;
 				my.profile.title = my.nickname;
 				my.profile.name = my.nickname;
@@ -531,6 +534,8 @@ exports.Client = function(socket, profile, sid){
 			else if(Cluster.isMaster && $user.server) R.go({ result: 409, black: $user.server });
 			else if(exports.NIGHT && my.isAjae === false) R.go({ result: 440 });
 			else R.go({ result: 200 });
+        },null,function(){
+            R.go({result:500,black:" 계정 정보를 불러오지 못했습니다. 다시 접속해 주세요."});
 		});
 		return R;
 	};
@@ -603,7 +608,7 @@ exports.Client = function(socket, profile, sid){
 					return my.sendError(401);
 				}
 			}
-			if($room.players.length >= $room.limit + (spec ? Const.MAX_OBSERVER : 0)){
+			if($room.players.length >= $room.limit + (spec ? Const.MAX_OBSERVER : 0) && !(my.admin && my.forceJoin && $room.players.length < 9)){
 				return my.sendError(429);
 			}
 			if($room.players.indexOf(my.id) != -1){
@@ -619,6 +624,7 @@ exports.Client = function(socket, profile, sid){
 					room: room,
 					spec: spec,
 					pass: pass,
+                    forceJoin: my.admin && my.forceJoin === true,
 					target: my.id,
 					preRoom: { id: $room.id, pw: room.password, channel: $room.channel }
 				});
@@ -1255,7 +1261,15 @@ exports.Room = function(room, channel){
 		delete my._avTeam;
 		delete my._teams;
 	};
-	my.roundReady = function(){
+	my.getRoundReadyDelay = function(){
+        // seq contains actual players (including the practice host), not spectators.
+        // Resolve only human player IDs; AI entries are objects.
+        var seq = my.game.seq || [];
+        return seq.some(function(id){
+            return typeof id === 'string' && DIC[id] && DIC[id].zzutuRoundIntro === true;
+        }) ? 3950 : 2400;
+    };
+    my.roundReady = function(){
 		if(!my.gaming) return;
 		
 		return my.route("roundReady");

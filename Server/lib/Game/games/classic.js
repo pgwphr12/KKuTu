@@ -146,7 +146,7 @@ exports.roundReady = function(){
             prefixes: displayPrefixes(my),
 			mission: my.game.mission
 		}, true);
-		my.game.turnTimer = setTimeout(my.turnStart, 2400);
+		my.game.turnTimer = setTimeout(my.turnStart, my.getRoundReadyDelay());
 	}else{
 		my.roundEnd();
 	}
@@ -222,6 +222,9 @@ exports.turnEnd = function(){
 	}
 	clearTimeout(my.game.robotTimer);
 };
+function isUnknownWord(text){
+    return typeof text === 'string' && /^[\u1100-\u11ff\u3131-\u318e\ua960-\ua97c\uac00-\ud7a3\ud7b0-\ud7c6\ud7cb-\ud7fbA-Za-z0-9+*/.\-]+$/.test(text);
+}
 exports.submit = function(client, text){
 	var score, l, t;
 	var my = this;
@@ -233,6 +236,7 @@ exports.submit = function(client, text){
 	if(!mgt) return;
 	if(!mgt.robot) if(mgt != client.id) return;
 	if(!my.game.char) return;
+    if(my.opts.unknown && !isUnknownWord(text))return client.publish('turnError',{code:488,value:text},true);
 	
 	if(!isChainable(text, my.mode, my.game.char, my.game.subChar)){
 		if(client.robot) return my.readyRobot(client);
@@ -312,7 +316,7 @@ exports.submit = function(client, text){
             }
 			if(my.opts.unknown){
 				if(my.opts.manner){
-					var validNext = (l == "ko") ? /^[��-�R��-����-��0-9]+$/.test(preChar) : /^[a-zA-Z0-9]+$/.test(preChar);
+					var validNext = isUnknownWord(preChar);
 					if(!validNext) return denied(403);
 				}
 				approved();
@@ -337,7 +341,6 @@ exports.submit = function(client, text){
 		}
 		if(my.opts.unknown){
 			if($doc) denied(410);
-			else if(text.slice(-1) == '/') denied(404);
 			else{
 				$doc = { mean: "���� ����", theme: "", type: "unknown", hit: 0, baby: 0, flag: 0 };
 				preApproved();
@@ -674,6 +677,7 @@ function keyByOptions(opts){
 	if(opts.injeong) arr.push('X');
 	if(opts.loanword) arr.push('L');
 	if(opts.strict) arr.push('S');
+
 	return arr.join('');
 }
 function shuffle(arr){

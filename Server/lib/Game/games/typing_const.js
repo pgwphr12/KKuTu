@@ -24,7 +24,7 @@ exports.PROVERBS = {
 };
 
 File.readFile(`${__dirname}/../../data/proverbs.txt`, function(err, res){
-	if(err) return; // Optional licensed proverb corpus; see README.
+	if(err) throw Error(err.toString());
 	var db = res.toString().split('~~~');
 	
 	db.forEach(function(item){

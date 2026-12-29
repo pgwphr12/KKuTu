@@ -13,10 +13,16 @@
 #p111b-ui-dialog-overlay .p111b-ui-dialog-actions .p111b-ui-dialog-ok { background:#689c63!important; color:#fff!important; border-color:#598954!important; }
 
 /* P1.1.2d: same center-out reveal as the game dialogs.
- * Only paint changes; preserve centering transform and all dimensions.
+ * Only paint changes; individual scale preserves the centering transform and layout dimensions.
  * Explicit user preference: keep enabled with OS reduced-motion too. */
 @keyframes p112-alert-unfold {
-  from { opacity: 0; clip-path: inset(50% 0 50% 0); }
-  to { opacity: 1; clip-path: inset(-48px -48px -48px -48px); }
+  from { opacity: 0; scale: 1 0.66; }
+  to { opacity: 1; scale: 1 1; }
 }
-#p111b-ui-dialog-overlay .p111b-ui-dialog-panel { animation: p112-alert-unfold 220ms cubic-bezier(0.2, 0.7, 0.25, 1); }
+#p111b-ui-dialog-overlay .p111b-ui-dialog-panel { animation: p112-alert-unfold 260ms cubic-bezier(0.2, 0.65, 0.3, 1); }
+
+/* Reference 9914.mp4: content expands vertically and fades into place.
+ * Individual scale composes with the original centering transform; no sizing,
+ * positioning, font, pointer or game-timing changes. OS motion preference is
+ * deliberately unchanged from the previously requested always-on menu effect. */
+#p111b-ui-dialog-overlay .p111b-ui-dialog-panel { transform-origin: 50% 50%; }

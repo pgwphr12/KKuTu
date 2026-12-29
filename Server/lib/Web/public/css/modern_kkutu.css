@@ -812,13 +812,26 @@
   #Middle > .MeBox { transition: box-shadow 160ms ease; }
   #Middle > .MeBox:hover { transform: none; }
 }
-/* Opening only: unfold from the vertical center by revealing, never resizing the dialog.
- * No move/scale, layout change, delayed input or close handler.
+/* Opening only: vertically expand the painted content from its center.
+ * No layout change, delayed input or close handler; centering transform is preserved.
  * display:none -> visible naturally restarts this CSS animation on each open.
  */
 @keyframes p112-dialog-unfold {
-  from { opacity: 0; clip-path: inset(50% 0 50% 0); }
-  to { opacity: 1; clip-path: inset(-48px -48px -48px -48px); }
+  from { opacity: 0; scale: 1 0.66; }
+  to { opacity: 1; scale: 1 1; }
 }
-.dialog { animation: p112-dialog-unfold 220ms cubic-bezier(0.2, 0.7, 0.25, 1); }
+.dialog { animation: p112-dialog-unfold 260ms cubic-bezier(0.2, 0.65, 0.3, 1); }
 /* User-requested: keep this short unfolding cue even when the OS reduces motion. */
+
+/* Reference 9914.mp4: content expands vertically and fades into place.
+ * Individual scale composes with the original centering transform; no sizing,
+ * positioning, font, pointer or game-timing changes. OS motion preference is
+ * deliberately unchanged from the previously requested always-on menu effect. */
+.dialog { transform-origin: 50% 50%; }
+
+/* P1.1.5: 로비 메뉴와 방 만들기 카드의 누르는 동안의 글자색. */
+#Middle .kkutu-menu > button:not(:disabled):active,
+#Middle .RoomListBox .rooms-create:active,
+#Middle .RoomListBox .rooms-create:active > div {
+  color: #fff !important;
+}

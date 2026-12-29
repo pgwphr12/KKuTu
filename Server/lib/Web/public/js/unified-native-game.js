@@ -159,6 +159,7 @@ function kkutuUpdatePersonalAudioAvailability(){
 	$("#personal-audio-hint").text(enabled ?
 		"MP3 파일 또는 폴더를 등록할 수 있습니다." :
 		"사운드팩을 커스텀으로 선택하면 활성화됩니다.");
+    if(typeof window.kkutuServerLobbyAvailability === "function")window.kkutuServerLobbyAvailability();
 }
 function kkutuSoundVolume(loop){
 	var mute = loop ? $data.muteBGM : $data.muteEff;
@@ -1276,14 +1277,7 @@ $(document).ready(function(){
 	$stage.menu.community.on('click', function(e){
 		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
-	});
-	$stage.dialog.commFriendAdd.on('click', async function(e){
-		var id = (await window.parkeolruPrompt(L['friendAddNotice']));
-		
-		if(!id) return;
-		if(!$data.users[id]) return fail(450);
-		
-		send('friendAdd', { target: id }, true);
+        if(window.kkutuFriendUI)window.kkutuFriendUI.open(true);
 	});
 	$stage.menu.newRoom.on('click', function(e){
 		var $d;
@@ -3350,10 +3344,12 @@ async function onMessage(data){
 		case 'conn':
 			$data.setUser(data.user.id, data.user);
 			updateUserList();
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			break;
 		case 'disconn':
 			$data.setUser(data.id, null);
 			updateUserList();
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			break;
 		case 'connRoom':
 			if($data._preQuick){
@@ -3404,6 +3400,7 @@ async function onMessage(data){
 			break;
 		case 'room':
 			processRoom(data);
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			checkRoom(data.modify && data.myRoom);
 			updateUI(data.myRoom);
 			if(data.modify && $data.room && data.myRoom){
@@ -3416,46 +3413,36 @@ async function onMessage(data){
 			break;
 		case 'user':
 			$data.setUser(data.id, data);
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			if($data.room) updateUI($data.room.id == data.place);
 			break;
 		case 'friends':
-			$data._friends = {};
-			for(i in data.list){
-				data.list[i].forEach(function(v){
-					$data._friends[v] = { server: i };
-				});
-			}
-			updateCommunity();
-			break;
-		case 'friend':
-			$data._friends[data.id] = { server: (data.stat == "on") ? data.s : false };
-			if($data._friends[data.id] && $data.friends[data.id])
-				notice(((data.stat == "on") ? ("&lt;<b>" + L['server_' + $data._friends[data.id].server] + "</b>&gt; ") : "")
-				+ L['friend'] + " " + $data.friends[data.id] + L['fstat_' + data.stat]);
-			updateCommunity();
-			break;
-		case 'friendAdd':
-			$target = $data.users[data.from].profile;
-			i = ($target.title || $target.name) + "(#" + data.from.substr(0, 5) + ")";
-			send('friendAddRes', {
-				from: data.from,
-				res: $data.opts.df ? false : (await window.parkeolruConfirm(i + L['attemptFriendAdd']))
-			}, true);
-			break;
-		case 'friendAddRes':
-			$target = $data.users[data.target].profile;
-			i = ($target.title || $target.name) + "(#" + data.target.substr(0, 5) + ")";
-			notice(i + L['friendAddRes_' + (data.res ? 'ok' : 'no')]);
-			if(data.res){
-				$data.friends[data.target] = $target.title || $target.name;
-				$data._friends[data.target] = { server: $data.server };
-				updateCommunity();
-			}
-			break;
-		case 'friendEdit':
-			$data.friends = data.friends;
-			updateCommunity();
-			break;
+            $data._friends={};
+            for(var server in data.list) data.list[server].forEach(function(id){$data._friends[id]={server:server};});
+            updateCommunity();
+            break;
+        case 'friend':
+            $data._friends=$data._friends||{};
+            $data._friends[data.id]={server:data.stat==="on"?data.s:false};
+            updateCommunity();
+            break;
+        case 'friendState':
+            if(window.kkutuFriendUI)window.kkutuFriendUI.receive(data);
+            break;
+        case 'friendNotice':
+            notice($('<span>').text(data.value||'').html());
+            break;
+        case 'friendAdd':
+            if(window.kkutuFriendUI)window.kkutuFriendUI.legacyRequest(data);
+            break;
+        case 'friendAddRes':
+            if(window.kkutuFriendUI)window.kkutuFriendUI.open();
+            notice(data.res?'친구 요청이 수락되었습니다.':'친구 요청이 거절되었습니다.');
+            break;
+        case 'friendEdit':
+            $data.friends=data.friends||{};
+            updateCommunity();
+            break;
 		case 'starting':
 			loading(L['gameLoading']);
 			break;
@@ -3510,14 +3497,11 @@ async function onMessage(data){
 			notice(getKickText($data._kickTarget.profile, data));
 			break;
 		case 'invited':
-			send('inviteRes', {
-				from: data.from,
-				res: $data.opts.di ? false : (await window.parkeolruConfirm(data.from + L['invited']))
-			});
-			break;
+            if(window.kkutuFriendUI)window.kkutuFriendUI.invited(data);
+            break;
 		case 'inviteNo':
 			$target = $data.users[data.target];
-			notice(($target.profile.title || $target.profile.name) + L['inviteDenied']);
+			notice($target&&$target.profile?$('<span>').text(badWords($target.profile.title||$target.profile.name)+L['inviteDenied']).html():'방 초대가 거절되었습니다.');
 			break;
 		case 'okg':
 			if($data._playTime > data.time){
@@ -4623,44 +4607,7 @@ function drawLeaderboard(data){
 	$data._lbpage = page - 1;
 }
 function updateCommunity(){
-	var i, o, p, memo;
-	var len = 0;
-	
-	$stage.dialog.commFriends.empty();
-	for(i in $data.friends){
-		len++;
-		memo = $data.friends[i];
-		o = $data._friends[i] || {};
-		p = ($data.users[i] || {}).profile;
-		
-		$stage.dialog.commFriends.append($("<div>").addClass("cf-item").attr('id', "cfi-" + i)
-			.append($("<div>").addClass("cfi-status cfi-stat-" + (o.server ? 'on' : 'off')))
-			.append($("<div>").addClass("cfi-server").html(o.server ? L['server_' + o.server] : "-"))
-			.append($("<div>").addClass("cfi-name ellipse").text(p ? badWords(p.title || p.name) : L['hidden']))
-			.append($("<div>").addClass("cfi-memo ellipse").text(memo))
-			.append($("<div>").addClass("cfi-menu")
-				.append($("<i>").addClass("fa fa-pencil").on('click', requestEditMemo))
-				.append($("<i>").addClass("fa fa-remove").on('click', requestRemoveFriend))
-			)
-		);
-	}
-	async function requestEditMemo(e){
-		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
-		var _memo = $data.friends[id];
-		var memo = (await window.parkeolruPrompt(L['friendEditMemo'], _memo));
-		
-		if(!memo) return;
-		send('friendEdit', { id: id, memo: memo }, true);
-	}
-	async function requestRemoveFriend(e){
-		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
-		var memo = $data.friends[id];
-		
-		if($data._friends[id].server) return fail(455);
-		if(!(await window.parkeolruConfirm(memo + "(#" + id.substr(0, 5) + ")\n" + L['friendSureRemove']))) return;
-		send('friendRemove', { id: id }, true);
-	}
-	$("#CommunityDiag .dialog-title").html(L['communityText'] + " (" + len + " / 100)");
+    if(window.kkutuFriendUI)window.kkutuFriendUI.render();
 }
 function requestRoomInfo(id){
 	var o = $data.rooms[id];
@@ -4741,6 +4688,7 @@ function requestProfile(id){
 		renderUserAvatar($pi, o);
 	}
 	$data._profiled = id;
+    $('#profile-friend-add').toggle(!$data.guest && id!==$data.id && !o.robot && !o.guest && !Object.prototype.hasOwnProperty.call($data.friends||{},id));
 	$stage.dialog.profileKick.hide();
 	$stage.dialog.profileShut.hide();
 	$stage.dialog.profileDress.hide();
@@ -5868,7 +5816,8 @@ function playSound(key, loop){
 	var src, sound, gain;
 	var volume = kkutuSoundVolume(!!loop);
 
-	sound = (kkutuIsCustomSoundPack() && $personalAudioSounds[key]) || $sound[key] || $sound.missing;
+	sound = (key === "lobby" && loop && !kkutuIsCustomSoundPack() && typeof window.kkutuServerLobbySound === "function" && window.kkutuServerLobbySound()) ||
+        (kkutuIsCustomSoundPack() && $personalAudioSounds[key]) || $sound[key] || $sound.missing;
 	if(window.hasOwnProperty("AudioBuffer") && sound instanceof AudioBuffer){
 		src = audioContext.createBufferSource();
 		gain = audioContext.createGain();

@@ -277,3 +277,38 @@
     #QuickDiag { height: min(315px, calc(100dvh - 16px)) !important; }
   }
 }
+
+/* 모달을 원래의 세로형 폭으로 복원. 기존 색상, 버튼, 스크롤 및 높이 유지. */
+#SettingDiag {
+  width: min(395px, calc(100vw - 18px)) !important;
+}
+#RoomDiag {
+  width: min(378px, calc(100vw - 18px)) !important;
+}
+#QuickDiag {
+  width: min(358px, calc(100vw - 18px)) !important;
+}
+#SettingDiag .setting-content,
+#RoomDiag .rq-content,
+#QuickDiag .rq-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+#SettingDiag .setting-section,
+#RoomDiag .rq-section,
+#QuickDiag .rq-section {
+  flex: 0 0 auto;
+  margin: 0;
+}
+#RoomDiag .rq-option-grid,
+#QuickDiag .rq-option-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 350px) {
+  #RoomDiag .rq-option-grid,
+  #QuickDiag .rq-option-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

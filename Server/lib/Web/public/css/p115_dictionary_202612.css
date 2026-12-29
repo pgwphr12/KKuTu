@@ -1,0 +1,14 @@
+/* 국립국어원 사전의 수식 이미지 및 수식 원문을 뜻 표시 영역에서 안전하게 표시. */
+.word .dictionary-formula,
+.word-m3-body .dictionary-formula {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+  vertical-align: middle;
+}
+.word .dictionary-formula-text,
+.word-m3-body .dictionary-formula-text {
+  font-family: Consolas, "Courier New", monospace;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

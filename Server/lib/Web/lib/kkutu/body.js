@@ -328,10 +328,22 @@ async function onMessage(data){
 			if($stage.dialog.profile.is(':visible') && $data._profiled == data.id && $data.users[data.id]){
 				var focused = $data.users[data.id];
 				renderUserAvatar($('.profile-moremi'), focused);
-				$('.profile-image').toggle(!useMoremiForUser(focused));
+				$('.profile-image').attr('src',focused.profile.customAvatar||focused.profile.image||'').toggle(!useMoremiForUser(focused));
 			}
 			break;
-		case 'moremiSetting':
+		case 'adminResult':
+            notice($('<div>').text(data.value||'').html());
+            break;
+        case 'moderationDenied':
+            if(ws)ws.onclose=null;
+            if(rws)rws.onclose=null;
+            alert(data.value||'게임 이용이 제한되었습니다.');
+            location.href='/';
+            break;
+        case 'forceJoin':
+            $data.forceJoin=data.enabled===true;
+            break;
+        case 'moremiSetting':
 			// 서버 저장 결과를 확인하고 화면/설정값을 같은 상태로 맞춘다.
 			if(data.error){
 				var previous = $data._moremiPending;
@@ -349,10 +361,12 @@ async function onMessage(data){
 		case 'conn':
 			$data.setUser(data.user.id, data.user);
 			updateUserList();
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			break;
 		case 'disconn':
 			$data.setUser(data.id, null);
 			updateUserList();
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			break;
 		case 'connRoom':
 			if($data._preQuick){
@@ -403,6 +417,7 @@ async function onMessage(data){
 			break;
 		case 'room':
 			processRoom(data);
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			checkRoom(data.modify && data.myRoom);
 			updateUI(data.myRoom);
 			if(data.modify && $data.room && data.myRoom){
@@ -415,46 +430,36 @@ async function onMessage(data){
 			break;
 		case 'user':
 			$data.setUser(data.id, data);
+            if($('#CommunityDiag').is(':visible'))updateCommunity();
 			if($data.room) updateUI($data.room.id == data.place);
 			break;
 		case 'friends':
-			$data._friends = {};
-			for(i in data.list){
-				data.list[i].forEach(function(v){
-					$data._friends[v] = { server: i };
-				});
-			}
-			updateCommunity();
-			break;
-		case 'friend':
-			$data._friends[data.id] = { server: (data.stat == "on") ? data.s : false };
-			if($data._friends[data.id] && $data.friends[data.id])
-				notice(((data.stat == "on") ? ("&lt;<b>" + L['server_' + $data._friends[data.id].server] + "</b>&gt; ") : "")
-				+ L['friend'] + " " + $data.friends[data.id] + L['fstat_' + data.stat]);
-			updateCommunity();
-			break;
-		case 'friendAdd':
-			$target = $data.users[data.from].profile;
-			i = ($target.title || $target.name) + "(#" + data.from.substr(0, 5) + ")";
-			send('friendAddRes', {
-				from: data.from,
-				res: $data.opts.df ? false : (await window.parkeolruConfirm(i + L['attemptFriendAdd']))
-			}, true);
-			break;
-		case 'friendAddRes':
-			$target = $data.users[data.target].profile;
-			i = ($target.title || $target.name) + "(#" + data.target.substr(0, 5) + ")";
-			notice(i + L['friendAddRes_' + (data.res ? 'ok' : 'no')]);
-			if(data.res){
-				$data.friends[data.target] = $target.title || $target.name;
-				$data._friends[data.target] = { server: $data.server };
-				updateCommunity();
-			}
-			break;
-		case 'friendEdit':
-			$data.friends = data.friends;
-			updateCommunity();
-			break;
+            $data._friends={};
+            for(var server in data.list) data.list[server].forEach(function(id){$data._friends[id]={server:server};});
+            updateCommunity();
+            break;
+        case 'friend':
+            $data._friends=$data._friends||{};
+            $data._friends[data.id]={server:data.stat==="on"?data.s:false};
+            updateCommunity();
+            break;
+        case 'friendState':
+            if(window.kkutuFriendUI)window.kkutuFriendUI.receive(data);
+            break;
+        case 'friendNotice':
+            notice($('<span>').text(data.value||'').html());
+            break;
+        case 'friendAdd':
+            if(window.kkutuFriendUI)window.kkutuFriendUI.legacyRequest(data);
+            break;
+        case 'friendAddRes':
+            if(window.kkutuFriendUI)window.kkutuFriendUI.open();
+            notice(data.res?'친구 요청이 수락되었습니다.':'친구 요청이 거절되었습니다.');
+            break;
+        case 'friendEdit':
+            $data.friends=data.friends||{};
+            updateCommunity();
+            break;
 		case 'starting':
 			loading(L['gameLoading']);
 			break;
@@ -506,14 +511,11 @@ async function onMessage(data){
 			notice(getKickText($data._kickTarget.profile, data));
 			break;
 		case 'invited':
-			send('inviteRes', {
-				from: data.from,
-				res: $data.opts.di ? false : (await window.parkeolruConfirm(data.from + L['invited']))
-			});
-			break;
+            if(window.kkutuFriendUI)window.kkutuFriendUI.invited(data);
+            break;
 		case 'inviteNo':
 			$target = $data.users[data.target];
-			notice(($target.profile.title || $target.profile.name) + L['inviteDenied']);
+			notice($target&&$target.profile?$('<span>').text(badWords($target.profile.title||$target.profile.name)+L['inviteDenied']).html():'방 초대가 거절되었습니다.');
 			break;
 		case 'okg':
 			if($data._playTime > data.time){
@@ -669,7 +671,13 @@ function runCommand(cmd){
 		delete CMD['/ㄷㄷ'];
 	}
 	
-	switch(cmd[0].toLowerCase()){
+	var command=cmd.join(' ');
+    if(/^\/(공지|뮤트해제|뮤트|강제\s*참여|밴해제|밴|ip밴해제|ip밴|ip차단해제|ip차단)(\s|$)/i.test(command)){
+        if(!$data.admin){notice('관리자 전용 명령어입니다.');return;}
+        send('adminCommand',{value:command},true);
+        return;
+    }
+    switch(cmd[0].toLowerCase()){
 		case "/ㄱ":
 		case "/r":
 			if($data.room){
@@ -732,7 +740,8 @@ function sendWhisper(target, text){
 		notice('게스트는 귓속말을 사용할 수 없습니다.');
 		return;
 	}
-	if(text.length){
+	if(Array.from(text).length>50){notice("귓속말은 최대 50자입니다.");return;}
+    if(text.length){
 		$data._whisper = target;
 		send('talk', { whisper: target, value: text }, true);
 		chat({ title: "→" + target }, text, true);
@@ -1090,10 +1099,13 @@ function userListBar(o, forInvite){
 			requestProfile($(e.currentTarget).attr('id').slice(11));
 		});
 	}
-	if(forInvite) renderUserAvatar($avatar, o);
-    else if(o.guest || /^guest__/.test(o.id) || !o.profile.image){
+	if(forInvite){
+        renderUserAvatar($avatar, o);
+    }else if(o.guest || /^guest__/.test(o.id) || !(o.profile.customAvatar || o.profile.image)){
         $avatar.text('?').css({textAlign: 'center', fontWeight: 'bold', lineHeight: '18px'});
-    }else renderUserAvatar($avatar, o, true);
+    }else{
+        renderUserAvatar($avatar, o, true);
+    }
 	addonNickname($R, o);
 	
 	return $R;
@@ -1623,44 +1635,7 @@ function drawLeaderboard(data){
 	$data._lbpage = page - 1;
 }
 function updateCommunity(){
-	var i, o, p, memo;
-	var len = 0;
-	
-	$stage.dialog.commFriends.empty();
-	for(i in $data.friends){
-		len++;
-		memo = $data.friends[i];
-		o = $data._friends[i] || {};
-		p = ($data.users[i] || {}).profile;
-		
-		$stage.dialog.commFriends.append($("<div>").addClass("cf-item").attr('id', "cfi-" + i)
-			.append($("<div>").addClass("cfi-status cfi-stat-" + (o.server ? 'on' : 'off')))
-			.append($("<div>").addClass("cfi-server").html(o.server ? L['server_' + o.server] : "-"))
-			.append($("<div>").addClass("cfi-name ellipse").text(p ? badWords(p.title || p.name) : L['hidden']))
-			.append($("<div>").addClass("cfi-memo ellipse").text(memo))
-			.append($("<div>").addClass("cfi-menu")
-				.append($("<i>").addClass("fa fa-pencil").on('click', requestEditMemo))
-				.append($("<i>").addClass("fa fa-remove").on('click', requestRemoveFriend))
-			)
-		);
-	}
-	async function requestEditMemo(e){
-		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
-		var _memo = $data.friends[id];
-		var memo = (await window.parkeolruPrompt(L['friendEditMemo'], _memo));
-		
-		if(!memo) return;
-		send('friendEdit', { id: id, memo: memo }, true);
-	}
-	async function requestRemoveFriend(e){
-		var id = $(e.currentTarget).parent().parent().attr('id').slice(4);
-		var memo = $data.friends[id];
-		
-		if($data._friends[id].server) return fail(455);
-		if(!(await window.parkeolruConfirm(memo + "(#" + id.substr(0, 5) + ")\n" + L['friendSureRemove']))) return;
-		send('friendRemove', { id: id }, true);
-	}
-	$("#CommunityDiag .dialog-title").html(L['communityText'] + " (" + len + " / 100)");
+    if(window.kkutuFriendUI)window.kkutuFriendUI.render();
 }
 function requestRoomInfo(id){
 	var o = $data.rooms[id];
@@ -1709,7 +1684,7 @@ function requestProfile(id){
 	$("#ProfileDiag .dialog-title").text(badWords(o.profile.title || o.profile.name) + L['sProfile']);
 	$(".profile-head").empty().append($pi = $("<div>").addClass("moremi profile-moremi"))
 		.append($("<div>").addClass("profile-head-item")
-			.append(getImage(o.profile.image).addClass("profile-image").toggle(!useMoremiForUser(o)))
+			.append(getImage(o.profile.customAvatar || o.profile.image).addClass("profile-image").toggle(!useMoremiForUser(o)))
 			.append($("<div>").addClass("profile-title ellipse").html(badWords(o.profile.title || o.profile.name))
 				.append($("<label>").addClass("profile-tag").html(" #" + o.id.toString().substr(0, 5)))
 			)
@@ -1741,13 +1716,20 @@ function requestProfile(id){
 		renderUserAvatar($pi, o);
 	}
 	$data._profiled = id;
+    $('#profile-friend-add').toggle(!$data.guest && id!==$data.id && !o.robot && !o.guest && !Object.prototype.hasOwnProperty.call($data.friends||{},id));
 	$stage.dialog.profileKick.hide();
 	$stage.dialog.profileShut.hide();
 	$stage.dialog.profileDress.hide();
 	$stage.dialog.profileWhisper.hide();
 	$stage.dialog.profileHandover.hide();
 	
-	if($data.id == id) $stage.dialog.profileDress.show();
+	$('#profile-avatar-controls').toggle($data.id==id && !$data.guest);
+    $('#profile-image-review-link').toggle($data.id==id && !!$data.admin);
+    if($data.id==id && !$data.guest){
+        $('#use-user-profile').prop('checked',o.profile.useMoremi===false);
+        refreshAvatarChoices();
+    }
+    if($data.id == id) $stage.dialog.profileDress.show();
 	else if(!o.robot){
 		$stage.dialog.profileShut.show();
 		$stage.dialog.profileWhisper.show();
@@ -2087,7 +2069,7 @@ function turnHint(data){
 }
 function turnError(code, text){
 	$stage.game.display.empty().append($("<label>").addClass("game-fail-text")
-		.text((L['turnError_'+code] ? (L['turnError_'+code] + ": ") : "") + text)
+		.text((L['turnError_'+code] ? (L['turnError_'+code] + ": ") : "") + badWords(text))
 	);
 	playSound('fail');
 	clearTimeout($data._fail);
@@ -3040,13 +3022,15 @@ function useMoremiForUser(user){
 function renderUserAvatar(target, user, forceProfile){
     var $avatar = $(target).empty();
     var equipped = (user && user.equip) || {};
-    if((!forceProfile && useMoremiForUser(user)) || !user.profile.image){
+    if((!forceProfile && useMoremiForUser(user)) || !(user.profile.customAvatar || user.profile.image)){
         renderMoremi($avatar, equipped);
         return;
     }
     $avatar.append($('<img>').addClass('moremies moremi-body')
-        .attr('src', user.profile.image)
-        .one('error', function(){ if(forceProfile) $avatar.text('?'); })
+        .attr('src', user.profile.customAvatar || user.profile.image)
+        .one('error', function(){
+            if(forceProfile) $avatar.text('?').css({textAlign: 'center', fontWeight: 'bold', lineHeight: '18px'});
+        })
         .css({ width: '100%', height: '100%', 'object-fit': 'cover' }));
     // Badge remains visible over the OAuth profile photo.
     if(equipped.BDG){
@@ -3108,4 +3092,12 @@ function yell(msg){
 			$stage.yell.hide();
 		}, 3000);
 	}, 1000);
+}
+
+function refreshAvatarChoices(){
+    $.get('/profile-image/status',function(r){
+        if(r.error)return;
+        $('#profile-image-source').val(r.mode||'account').find('option[value=custom]').prop('disabled',!r.approved);
+        $('#profile-image-status').text(r.pending?'검수 대기 중':r.rejected?'반려됨':r.approved?'승인됨':'등록된 이미지 없음');
+    });
 }

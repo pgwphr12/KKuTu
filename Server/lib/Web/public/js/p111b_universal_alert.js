@@ -101,6 +101,7 @@
 
   function showNext() {
     if (current || !pending.length || !mount()) return;
+    if (window.kkutuMenuExit) window.kkutuMenuExit.cancel(panel);
     current = pending.shift();
     priorFocus = document.activeElement;
     titleNode.textContent = current.type === 'confirm' ? '확인' : (current.type === 'prompt' ? '입력' : '알림');
@@ -133,6 +134,7 @@
     if (!current) return;
     var item = current;
     var result = item.type === 'prompt' ? (accepted ? inputNode.value : null) : !!accepted;
+    if (window.kkutuMenuExit) window.kkutuMenuExit.close(panel);
     current = null;
     root.hidden = true;
     root.style.display = 'none';

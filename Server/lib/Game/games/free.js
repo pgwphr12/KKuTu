@@ -38,7 +38,7 @@ exports.roundReady = function(){
             round: my.game.round,
             mission: my.game.mission
         }, true);
-        my.game.turnTimer = setTimeout(my.turnStart, 2400);
+        my.game.turnTimer = setTimeout(my.turnStart, my.getRoundReadyDelay());
     }else{
         my.roundEnd();
     }

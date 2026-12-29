@@ -66,7 +66,7 @@ exports.roundReady = function(){
 				round: my.game.round,
 				theme: my.game.theme
 			}, true);
-			setTimeout(my.turnStart, 2400);
+			setTimeout(my.turnStart, my.getRoundReadyDelay());
 		});
 	}else{
 		my.roundEnd();

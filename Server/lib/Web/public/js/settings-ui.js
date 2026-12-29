@@ -43,8 +43,11 @@
             content.scrollTop = 0;
         }
         function soundState() {
-            const inputs = dialog.querySelectorAll('#mute-bgm, #mute-effect, #volume-bgm, #volume-effect, #sound-pack, #server-lobby-bgm');
-            return JSON.stringify(Array.from(inputs, input => input.type === 'checkbox' ? input.checked : input.value));
+            const value = id => dialog.querySelector(id)?.value ?? '';
+            return {
+                pack: value('#sound-pack'),
+                lobby: value('#server-lobby-bgm')
+            };
         }
         let savedSound;
         function reset() {
@@ -55,11 +58,12 @@
         reset();
         document.getElementById('SettingBtn').addEventListener('click', reset, true);
         document.getElementById('setting-ok').addEventListener('click', () => {
-            const changed = savedSound !== soundState();
+            const current = soundState();
+            const changedPack = savedSound.pack !== current.pack || savedSound.lobby !== current.lobby;
             applyTheme(select.value);
-            if (changed) {
+            if (changedPack) {
                 queueMicrotask(() => {
-                    window.alert('배경 음악 또는 효과음이 변경되었습니다.\n잠시 후 변경된 배경 음악 또는 효과음이 적용됩니다.');
+                    window.alert('로비 BGM 및 사운드팩이 변경되었습니다.\n잠시 후 변경된 로비 BGM 및 사운드팩이 적용됩니다.');
                 });
             }
             try { localStorage.setItem(key, select.value); } catch {}

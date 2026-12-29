@@ -53,7 +53,7 @@
         var $grid = $p.find('.p112-turn-hints-grid').empty();
         items.forEach(function (word, index) {
             var $item = $('<div>', { 'class': 'p112-turn-hints-item', role: 'listitem' });
-            $('<div>', { 'class': 'p112-turn-hints-word', text: word, title: word }).appendTo($item);
+            $('<div>', { 'class': 'p112-turn-hints-word', text: typeof badWords==='function' ? badWords(word) : word, title: typeof badWords==='function' ? badWords(word) : word }).appendTo($item);
             $grid.append($item);
         });
         // Intrinsic max-content width needs the popup to be measurable first.

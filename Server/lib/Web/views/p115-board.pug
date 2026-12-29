@@ -1,0 +1,124 @@
+doctype html
+html(lang='ko')
+  head
+    meta(charset='utf-8')
+    meta(name='viewport', content='width=device-width, initial-scale=1')
+    title 게시판 - 파얼끄투
+    link(rel='stylesheet', href='/css/p115-board.css?v=1')
+  body
+    header.board-top
+      nav.wrap.top-nav(aria-label='메인 메뉴')
+        a.brand(href='/') 파얼끄투
+        a.nav-link(href='/') 홈
+        a.nav-link.selected(href='/board') 게시판
+        if user
+          span.account= user.name
+          if user.admin
+            span.admin-tag 관리자
+        else
+          a.account(href='/login') 로그인
+    main.wrap.board
+      .board-heading
+        h1 게시판
+        if user && user.canWrite && screen === 'list'
+          a.primary(href='/board/write?category=' + active) 글쓰기
+      nav.tabs(aria-label='게시판 종류')
+        a.tab(href='/board?category=free', class=active === 'free' ? 'active' : '') 자유게시판
+        a.tab(href='/board?category=inquiry', class=active === 'inquiry' ? 'active' : '') 문의게시판
+      if screen === 'list'
+        if active === 'inquiry'
+          p.notice 문의 글은 작성자와 관리자만 확인할 수 있습니다.
+        if active === 'inquiry' && !user
+          .empty
+            p 로그인하면 문의를 남기고 답변을 확인할 수 있습니다.
+            a.primary(href='/login') 로그인
+        else
+          .post-list
+            .list-header
+              span 제목
+              span 작성자
+              span 등록일
+            if !posts.length
+              .empty 등록된 글이 없습니다.
+            each item in posts
+              a.post-row(href='/board/' + item.id)
+                .post-title
+                  if item.category === 'inquiry'
+                    span.badge(class=item.answered ? 'answered' : '')= item.answered ? '답변 완료' : '답변 대기'
+                  span.title-text= item.title
+                  if item.comments > 0
+                    span.count= '[' + item.comments + ']'
+                span.author= item.author_name
+                time= item.date
+          if page > 1 || more
+            nav.pager(aria-label='게시글 페이지')
+              if page > 1
+                a.button(href='/board?category=' + active + '&page=' + (page - 1)) 이전
+              span= page
+              if more
+                a.button(href='/board?category=' + active + '&page=' + (page + 1)) 다음
+      else if screen === 'write'
+        section.panel
+          h2 글쓰기
+          if active === 'inquiry'
+            p.notice 작성한 문의와 답변은 작성자와 관리자에게만 표시됩니다.
+          form.editor(method='post', action='/board/posts')
+            input(type='hidden', name='csrf', value=csrf)
+            label(for='category') 게시판
+            select#category(name='category')
+              option(value='free', selected=active === 'free') 자유게시판
+              option(value='inquiry', selected=active === 'inquiry') 문의게시판
+            label(for='title') 제목
+            input#title(type='text', name='title', maxlength='80', required, autofocus)
+            label(for='body') 내용
+            textarea#body(name='body', rows='12', maxlength='4000', required)
+            .actions
+              a.button(href='/board?category=' + active) 취소
+              button.primary(type='submit') 등록
+      else if screen === 'post'
+        article.panel.post
+          if post.category === 'inquiry'
+            span.badge(class=post.answered ? 'answered' : '')= post.answered ? '답변 완료' : '답변 대기'
+          h2= post.title
+          .meta
+            span= post.author_name
+            time= post.date
+          .body-text= post.body
+          .actions
+            a.button(href='/board?category=' + active) 목록
+            if user && (user.admin || user.id === post.author_id)
+              form(method='post', action='/board/' + post.id + '/delete', onsubmit="return confirm('이 글과 댓글을 삭제하시겠습니까?')")
+                input(type='hidden', name='csrf', value=csrf)
+                button.danger(type='submit') 글 삭제
+        section.panel.replies
+          h2= '댓글 ' + replies.length
+          if !replies.length
+            p.empty 아직 댓글이 없습니다.
+          each reply in replies
+            article.reply
+              .meta
+                strong= reply.author_name
+                if reply.is_admin
+                  span.admin-tag 관리자
+                time= reply.date
+                if user && (user.admin || user.id === reply.author_id)
+                  form.inline-delete(method='post', action='/board/' + post.id + '/comments/' + reply.id + '/delete', onsubmit="return confirm('댓글을 삭제하시겠습니까?')")
+                    input(type='hidden', name='csrf', value=csrf)
+                    button.text-danger(type='submit') 삭제
+              .body-text= reply.body
+          if user && user.canWrite
+            form.editor.reply-form(method='post', action='/board/' + post.id + '/comments')
+              input(type='hidden', name='csrf', value=csrf)
+              label(for='reply') 댓글 작성
+              textarea#reply(name='body', rows='4', maxlength='1000', required)
+              .actions
+                button.primary(type='submit') 등록
+          else if !user
+            p.notice
+              a(href='/login') 로그인
+              |  후 댓글을 작성할 수 있습니다.
+      else
+        .panel.empty
+          p= message
+          a.button(href='/board?category=' + active) 게시판으로 돌아가기
+    footer.wrap.footer 파얼끄투

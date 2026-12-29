@@ -83,7 +83,7 @@ exports.roundReady = function(){
 			round: my.game.round,
 			list: my.game.clist
 		}, true);
-		setTimeout(my.turnStart, 2400);
+		setTimeout(my.turnStart, my.getRoundReadyDelay());
 	}else{
 		traverse.call(my, function(o){
 			scores[o.id] = Math.round(o.game.spl / my.round);
