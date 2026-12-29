@@ -51,7 +51,8 @@ exports.OPTIONS = {
 	'fdu': { name: 'FreeDueum' },
 	'stk': { name: "StackKill" },
 	'njg': { name: "NoMidJoin" },
-	'ngs': { name: "NoGuest" }
+	'ngs': { name: "NoGuest" },
+    'sol': { name: "Solo" }
 };
 exports.MOREMI_PART = [ 'back', 'eye', 'mouth', 'shoes', 'clothes', 'head', 'lhand', 'rhand', 'front' ];
 exports.CATEGORIES = [ "all", "spec", "skin", "badge", "head", "eye", "mouth", "clothes", "hs", "back" ];
@@ -213,7 +214,7 @@ for (const [code, lang] of [['KBB','ko'], ['EBB','en']]) {
 // Room admission options apply to every mode; stack-kill protection only to word chains.
 Object.keys(exports.RULE).forEach(function(key){
     var rule = exports.RULE[key];
-    rule.opts.push('njg', 'ngs');
+    rule.opts.push('njg', 'ngs', 'sol');
     if(rule.rule === 'Classic') {
         rule.opts.push('stk');
         if(rule.lang === 'ko') rule.opts.push('rdu', 'fdu');
@@ -242,7 +243,7 @@ exports.KO_INJEONG = [
 	"MOB", "HYK", "CYP", "HRH", "STA", "OIJ",
 	"KGR", "ESB", "ELW", "OIM", "OVW", "NEX", /*"WOW",*/
 	"YRY", "KPO", "JLN", "JAN", "ZEL", "POK", "HAI",
-	"HSS", "KMV", "HDC", "HOS", "UNH", "KMS", "LIT", "WEB", "VGM", "GSI", "NFL", "CUL", "MUS", "CHT", "JPN", "GAM", "RIVL", "BLA", "PGO", "ACNH", "PJS", "YGO", "EDCM", "DRMS"
+	"HSS", "KMV", "HDC", "HOS", "UNH", "KMS", "LIT", "WEB", "VGM", "GSI", "NFL", "CUL", "MUS", "CHT", "JPN", "GAM", "RIVL", "BLA", "PGO", "ACNH", "PJS", "YGO", "EDCM", "DRMS", "BUS"
 ];
 exports.EN_INJEONG = [
 	"LOL"

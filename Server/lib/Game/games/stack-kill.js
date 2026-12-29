@@ -6,7 +6,7 @@ exports.prefixPattern = function(prefixes){
 };
 exports.query = function(room, char, subChar, submitted, Const, prefixes, includeUsed){
     var type = Const.GAME_TYPE[room.mode], pattern;
-    var chars = [char, subChar].filter(function(c, i, a){return typeof c === 'string' && c && a.indexOf(c) === i;});
+    var chars = (prefixes || [char, subChar]).filter(function(c, i, a){return typeof c === 'string' && c && a.indexOf(c) === i;});
     if(!chars.length || room.opts.unknown) return null;
     var alt = chars.map(escapeRE).join('|');
     if(type === 'KKU') pattern = exports.prefixPattern(prefixes || chars);

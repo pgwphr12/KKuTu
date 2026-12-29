@@ -73,6 +73,8 @@ Pub.ready = function(isPub){
 			DB.kkutu_cw = {};
 			DB.kkutu_manner = {};
 			
+			DB.accountPool = Pg;
+			DB.scoreRedis = noRedis ? null : Redis;
 			DB.redis = noRedis ? FAKE_REDIS : new redisAgent.Table("KKuTu_Score");
 			for(i in LANG){
 				DB.kkutu[LANG[i]] = new mainAgent.Table("kkutu_"+LANG[i]);
@@ -93,4 +95,12 @@ Pub.ready = function(isPub){
 			else JLog.warn("DB.onReady was not defined yet.");
 		});
 	}
+};
+exports.createAccount = async function(sid, id) {
+    const result = await exports.accountPool.query(
+        "INSERT INTO users(_id) SELECT $1 FROM session WHERE _id=$2 AND profile::jsonb->>'id'=$1 FOR UPDATE ON CONFLICT (_id) DO NOTHING",
+        [id,sid]);
+    if (result.rowCount) return true;
+    const existing = await exports.accountPool.query('SELECT 1 FROM users WHERE _id=$1', [id]);
+    return !!existing.rowCount;
 };

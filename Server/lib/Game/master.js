@@ -392,6 +392,18 @@ exports.init = function(_SID, CHAN){
 	SID = _SID;
 	MainDB = require('../Web/db');
 	MainDB.ready = function(){
+        // Revoke all game connections whose login was deleted, including other devices.
+        setInterval(function(){
+            const clients = Object.values(DIC).filter(c => c.accountSession && !c.guest);
+            if (!clients.length) return;
+            const ids = clients.map(c => c.accountSession);
+            MainDB.session.find(['_id', {$in:ids}]).limit(['_id', true]).on(rows => {
+                const valid = new Set(rows.map(row => row._id));
+                for (const client of clients) {
+                    if (!valid.has(client.accountSession) && client.socket) client.socket.close();
+                }
+            });
+        }, 2000);
 		JLog.success("Master DB is ready.");
 		
 		MainDB.users.update([ 'server', SID ]).set([ 'server', "" ]).on();

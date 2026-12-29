@@ -48,11 +48,12 @@
 //- 상단 사이트 선택 메뉴: 구버전의 펼침 방식만 참고하고 파란색 디자인 적용
 mixin ServerNav()
 	//- PC는 원래처럼 hover로 열고, 터치/키보드는 기본 details 펼침 유지
-	details.menu-servernav(onmouseenter='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) this.open = true;', onmouseleave='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) this.open = false;')
-		summary.menu-btn#menu-item-SERVERLIST(onclick='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches && event.detail > 0) event.preventDefault();') 서버 목록
-		div.menu-servernav-panel
-			a.menu-servernav-link(href='https://kkutu.site/') 끄투사이트
-			a.menu-servernav-link(href='https://site.kkutugame.kr/') 끄투커넥트
+	div.menu-servernav
+		details.menu-btn#menu-item-SERVERLIST(onmouseenter='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) this.open = true;', onmouseleave='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) this.open = false;')
+			summary(onclick='if (window.matchMedia("(hover: hover) and (pointer: fine)").matches && event.detail > 0) event.preventDefault();') 서버 목록
+			div.menu-sub-separator
+			a.menu-sub-btn(href='https://kkutu.site/') 끄투사이트
+			a.menu-sub-btn(href='https://site.kkutugame.kr/') 끄투커넥트
 
 mixin Menu()
 	div.Menu
@@ -104,7 +105,7 @@ mixin PageHead(min)
 	
 	if PUBLIC && !SESSION.admin
 		//script(type='text/javascript', src='/js/google.js')
-	script(type='text/javascript', src='/js/p111b_content_filter.js?v=20261026')
+	script(type='text/javascript', src='/js/p111b_content_filter.js?v=118h')
 	script(type='text/javascript', src='/js/global.min.js?v=116-ui2')
 	if !min
 		//script(type='text/javascript', src='/js/facebook.js')
@@ -117,7 +118,7 @@ mixin PageHead(min)
 	else if ['kkutu', 'm_kkutu'].indexOf(locals.page) !== -1
 		link(rel='stylesheet', href='/css/p112_lobby_font.css?v=112d-safe-20261206-2')
 	if !min
-		link(rel='stylesheet', href='/css/p112_servernav_blue.css?v=20261108b')
+		link(rel='stylesheet', href='/css/p112_servernav_blue.css?v=20261227d')
 	script(type='text/javascript', src='/js/in_'+locals.page.replace("/", "_")+'.min.js')
 	
 mixin SearchBox(arg1, arg2)

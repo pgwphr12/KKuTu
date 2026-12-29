@@ -16,13 +16,18 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+function classicPrompt(data, wordLength){
+    if(!data.prefixes) return getCharText(data.char, data.subChar, wordLength);
+    if(MODE[$data.room.mode] === 'KKU') return data.prefixes.join(' / ');
+    return getCharText(data.char, data.prefixes.slice(1).join(', '), wordLength);
+}
 $lib.Classic.roundReady = function(data){
 	var i, len = $data.room.game.title.length;
 	var $l;
 	
 	clearBoard();
 	$data._roundTime = $data.room.time * 1000;
-	$stage.game.display.html(data.prefixes ? data.prefixes.join(' / ') : getCharText(data.char, data.subChar));
+	$stage.game.display.html(classicPrompt(data));
 	$stage.game.chain.show().html($data.chain = 0);
 	if($data.room.opts.mission){
 		$stage.game.items.show().css('opacity', 1).html($data.mission = data.mission);
@@ -41,7 +46,7 @@ $lib.Classic.turnStart = function(data){
 	if($data._tid.robot) $data._tid = $data._tid.id;
 	data.id = $data._tid;
 	
-	$stage.game.display.html($data._char = data.prefixes ? data.prefixes.join(' / ') : getCharText(data.char, data.subChar, data.wordLength));
+	$stage.game.display.html($data._char = classicPrompt(data, data.wordLength));
 	$("#game-user-"+data.id).addClass("game-user-current");
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
@@ -114,7 +119,9 @@ $lib.Classic.turnEnd = function(id, data){
                 .append($("<label>").css('color', "#AAAAAA").text(data.hint.slice(prefix.length)));
         }else{
         hi = data.hint.indexOf($data._chars[0]);
-		if(hi == -1) hi = data.hint.indexOf($data._chars[1]);
+        for(let i = 1; hi === -1 && i < $data._chars.length; i++){
+            hi = data.hint.indexOf($data._chars[i]);
+        }
 		
 		if(MODE[$data.room.mode] == "KAP") $stage.game.display.empty()
 			.append($("<label>").css('color', "#AAAAAA").html(data.hint.slice(0, hi)))

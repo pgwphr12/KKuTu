@@ -1758,6 +1758,7 @@ function requestProfile(id){
 			$stage.dialog.profileHandover.show();
 		}
 	}
+	document.getElementById('withdraw-account').hidden = $data.id != id || !!$data.guest;
 	showDialog($stage.dialog.profile);
 	$stage.dialog.profile.show();
 	global.expl($ex);
@@ -2430,7 +2431,7 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial, knockout){
 	var len;
 	var mode = MODE[$data.room.mode];
 	var originalText = text;
-    text = badWords(text);
+    text = gameWord(text);
     var isKKT = mode == "KKT";
 	var isRev = mode == "KAP";
 	var beat = BEAT[len = text.length];
@@ -2549,7 +2550,7 @@ function pushHistory(text, mean, theme, wc, freeWordSerial){
 		.addClass("ellipse history-item")
 		.width(0)
 		.animate({ width: 200 })
-		.text(badWords(text))
+		.text(gameWord(text))
 	);
 	$w = $stage.game.history.children();
 	if($w.length > 6){
@@ -2618,7 +2619,13 @@ function processWord(word, _mean, _theme, _wcs){
 				
 				if(m2s) $m3.append($("<label>").addClass("word-head word-m3-head").html(x3 + 1));
 				if(_t) $m3.append($("<label>").addClass("word-theme").text(_t));
-				$m3.append($("<label>").addClass("word-m3-body").html(formMean(m3)));
+				var body = m3;
+                if(_t){
+                    var tag = body.match(/^\s*\(([^()]*)\)\s*/);
+                    var normalize = function(s){ return s.replace(/[\s,·/]/g, ''); };
+                    if(tag && normalize(tag[1]) === normalize(_t)) body = body.slice(tag[0].length);
+                }
+                if(body) $m3.append($("<label>").addClass("word-m3-body").html(formMean(body)));
 				
 				$m2.append($m3);
 			});
@@ -2706,7 +2713,7 @@ function setRoomHead($obj, room){
 	$obj.empty()
 		.append($("<h5>").addClass("room-head-number").html("["+(room.practice ? L['practice'] : room.id)+"]"))
 		.append($("<h5>").addClass("room-head-title").text(badWords(room.title)))
-		.append($rm = $("<h5>").addClass("room-head-mode").html(opts.join(" / ")))
+		.append($rm = $("<h5>").addClass("room-head-mode").attr("title", opts.join(" / ")).text(opts.join(" / ")))
 		.append($("<h5>").addClass("room-head-limit").html((mobile ? "" : (L['players'] + " ")) + room.players.length + " / " +room.limit))
 		.append($("<h5>").addClass("room-head-round").html(L['rounds'] + " " + room.round))
 		.append($("<h5>").addClass("room-head-time").html(room.time + L['SECOND']));
@@ -2829,6 +2836,10 @@ function forkChat(){
 	if(lh) if(lh.tagName == "HR") return;
 	$cs.append($("<hr>").addClass("chat-item"));
 	$stage.chat.scrollTop(999999999);
+}
+function gameWord(text){
+    var filter = window.ParkEolruContentFilter;
+    return filter && filter.maskWord ? filter.maskWord(text) : badWords(text);
 }
 function badWords(text){
 	return window.ParkEolruContentFilter ? window.ParkEolruContentFilter.mask(text) : String(text).replace(BAD, function(m){ return "*".repeat(Array.from(m).length); });

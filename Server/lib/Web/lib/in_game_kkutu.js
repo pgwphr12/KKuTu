@@ -1493,6 +1493,7 @@ $(document).ready(function(){
 		showDialog($stage.dialog.wordPlus);
 	});
 	$stage.menu.invite.on('click', function(e){
+        $('#invite-robot, #invite-ai-level, #invite-ai-style').toggle(!$data.room.opts.solo);
 		showDialog($stage.dialog.invite);
 		updateUserList(true);
 	});
@@ -2049,13 +2050,18 @@ $(document).ready(function(){
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+function classicPrompt(data, wordLength){
+    if(!data.prefixes) return getCharText(data.char, data.subChar, wordLength);
+    if(MODE[$data.room.mode] === 'KKU') return data.prefixes.join(' / ');
+    return getCharText(data.char, data.prefixes.slice(1).join(', '), wordLength);
+}
 $lib.Classic.roundReady = function(data){
 	var i, len = $data.room.game.title.length;
 	var $l;
 	
 	clearBoard();
 	$data._roundTime = $data.room.time * 1000;
-	$stage.game.display.html(data.prefixes ? data.prefixes.join(' / ') : getCharText(data.char, data.subChar));
+	$stage.game.display.html(classicPrompt(data));
 	$stage.game.chain.show().html($data.chain = 0);
 	if($data.room.opts.mission){
 		$stage.game.items.show().css('opacity', 1).html($data.mission = data.mission);
@@ -2074,7 +2080,7 @@ $lib.Classic.turnStart = function(data){
 	if($data._tid.robot) $data._tid = $data._tid.id;
 	data.id = $data._tid;
 	
-	$stage.game.display.html($data._char = data.prefixes ? data.prefixes.join(' / ') : getCharText(data.char, data.subChar, data.wordLength));
+	$stage.game.display.html($data._char = classicPrompt(data, data.wordLength));
 	$("#game-user-"+data.id).addClass("game-user-current");
 	if(!$data._replay){
 		$stage.game.here.css('display', (data.id == $data.id) ? "block" : "none");
@@ -2147,7 +2153,9 @@ $lib.Classic.turnEnd = function(id, data){
                 .append($("<label>").css('color', "#AAAAAA").text(data.hint.slice(prefix.length)));
         }else{
         hi = data.hint.indexOf($data._chars[0]);
-		if(hi == -1) hi = data.hint.indexOf($data._chars[1]);
+        for(let i = 1; hi === -1 && i < $data._chars.length; i++){
+            hi = data.hint.indexOf($data._chars[i]);
+        }
 		
 		if(MODE[$data.room.mode] == "KAP") $stage.game.display.empty()
 			.append($("<label>").css('color', "#AAAAAA").html(data.hint.slice(0, hi)))
@@ -2734,7 +2742,9 @@ $lib.Hunmin.turnEnd = function(id, data){
 	if(data.hint){
 		data.hint = data.hint._id;
 		hi = data.hint.indexOf($data._chars[0]);
-		if(hi == -1) hi = data.hint.indexOf($data._chars[1]);
+        for(let i = 1; hi === -1 && i < $data._chars.length; i++){
+            hi = data.hint.indexOf($data._chars[i]);
+        }
 		
 		$stage.game.display.empty()
 			.append($("<label>").html(data.hint.slice(0, hi + 1)))
@@ -2842,7 +2852,9 @@ $lib.Daneo.turnEnd = function(id, data){
 	if(data.hint){
 		data.hint = data.hint._id;
 		hi = data.hint.indexOf($data._chars[0]);
-		if(hi == -1) hi = data.hint.indexOf($data._chars[1]);
+        for(let i = 1; hi === -1 && i < $data._chars.length; i++){
+            hi = data.hint.indexOf($data._chars[i]);
+        }
 		
 		$stage.game.display.empty()
 			.append($("<label>").html(data.hint.slice(0, hi + 1)))
@@ -4801,6 +4813,7 @@ function requestProfile(id){
 			$stage.dialog.profileHandover.show();
 		}
 	}
+	document.getElementById('withdraw-account').hidden = $data.id != id || !!$data.guest;
 	showDialog($stage.dialog.profile);
 	$stage.dialog.profile.show();
 	global.expl($ex);
@@ -5547,7 +5560,7 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial, knockout){
 		text = String(text).replace(/&/g, "＆").replace(/</g, "＜").replace(/>/g, "＞");
 	}
 	var originalText = text;
-    text = badWords(text);
+    text = gameWord(text);
     var isKKT = mode == "KKT";
 	var isRev = mode == "KAP";
 	var beat = BEAT[len = text.length];
@@ -5669,7 +5682,7 @@ function pushHistory(text, mean, theme, wc, freeWordSerial){
 		.addClass("ellipse history-item")
 		.width(0)
 		.animate({ width: 200 })
-		.html(text)
+		.text(gameWord(text))
 	);
     if(freeWordSerial != null) $v.attr('data-free-word-serial', String(freeWordSerial));
 	$w = $stage.game.history.children();
@@ -5760,7 +5773,13 @@ function processWord(word, _mean, _theme, _wcs){
 				
 				if(m2s) $m3.append($("<label>").addClass("word-head word-m3-head").html(x3 + 1));
 				if(_t) $m3.append($("<label>").addClass("word-theme").html(_t));
-				$m3.append($("<label>").addClass("word-m3-body").html(formMean(m3)));
+				var body = m3;
+                if(_t){
+                    var tag = body.match(/^\s*\(([^()]*)\)\s*/);
+                    var normalize = function(s){ return s.replace(/[\s,·/]/g, ''); };
+                    if(tag && normalize(tag[1]) === normalize(_t)) body = body.slice(tag[0].length);
+                }
+                if(body) $m3.append($("<label>").addClass("word-m3-body").html(formMean(body)));
 				
 				$m2.append($m3);
 			});
@@ -5848,7 +5867,7 @@ function setRoomHead($obj, room){
 	$obj.empty()
 		.append($("<h5>").addClass("room-head-number").html("["+(room.practice ? L['practice'] : room.id)+"]"))
 		.append($("<h5>").addClass("room-head-title").text(badWords(room.title)))
-		.append($rm = $("<h5>").addClass("room-head-mode").html(opts.join(" / ")))
+		.append($rm = $("<h5>").addClass("room-head-mode").attr("title", opts.join(" / ")).text(opts.join(" / ")))
 		.append($("<h5>").addClass("room-head-limit").html((mobile ? "" : (L['players'] + " ")) + room.players.length + " / " +room.limit))
 		.append($("<h5>").addClass("room-head-round").html(L['rounds'] + " " + room.round))
 		.append($("<h5>").addClass("room-head-time").html(room.time + L['SECOND']));
@@ -6011,6 +6030,10 @@ function forkChat(){
 	if(lh) if(lh.tagName == "HR") return;
 	$cs.append($("<hr>").addClass("chat-item"));
 	$stage.chat.scrollTop(999999999);
+}
+function gameWord(text){
+    var filter = window.ParkEolruContentFilter;
+    return filter && filter.maskWord ? filter.maskWord(text) : badWords(text);
 }
 function badWords(text){
 	return window.ParkEolruContentFilter ? window.ParkEolruContentFilter.mask(text) : String(text).replace(BAD, function(m){ return "*".repeat(Array.from(m).length); });

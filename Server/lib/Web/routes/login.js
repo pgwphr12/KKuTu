@@ -280,6 +280,7 @@ const loginList = {};
 	    'naver',
 	    'google',
 	    'roblox',
+        'kakao',
         'discord',
         'github',
         'osu',

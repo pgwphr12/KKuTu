@@ -44,7 +44,9 @@ block JS
 	script(type='text/javascript', src='/js/p112_room_rules.js?v=116-ui2')
 	script(type='text/javascript', src='/js/p111b_game_notice.js?v=111b3')
 	script(type='text/javascript', src='/js/p112_high_refresh_fx.js?v=1121')
-	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=118-refresh1')
+	script(type='text/javascript', src='/js/in_game_kkutu.min.js?v=118h')
+	link(rel='stylesheet', href='/css/account-withdraw.css?v=118c')
+	script(src='/js/account-withdraw.js?v=118c', defer=true)
 	script(type='text/javascript', src='/js/mobile-ui.js?v=3')
 	script(type='text/javascript', src='/js/p112_kkutu3_word_motion.js?v=117-shut11-r1')
 	script(type='text/javascript', src='/js/p112_turn_hint_grid.js?v=118-speed2')
@@ -53,8 +55,9 @@ block JS
 block CSS
 	link(rel='stylesheet', href='/css/in_game_kkutu_shop.css')
 	link(rel='stylesheet', href='/css/modern_kkutu.css?v=112d-joined-20261207-3')
+	link(rel='stylesheet', href='/css/room-head.css?v=118g')
 	link(rel='stylesheet', href='/css/p112_high_refresh.css?v=1121')
-	link(rel='stylesheet', href='/css/p112_smooth_clock_label.css?v=118-refresh1')
+	link(rel='stylesheet', href='/css/p112_smooth_clock_label.css?v=118-dueum')
 	link(rel='stylesheet', href='/css/p112_kkutu3_word_motion.css?v=117-shut11-r1')
 	link(rel='stylesheet', href='/css/p112_turn_hint_grid.css?v=112h1')
 	link(rel='stylesheet', href='/css/p111b_settings_ui.css?v=111b6')
@@ -62,7 +65,9 @@ block CSS
 	link(rel='stylesheet', href='/css/p111b_room_quick_ui.css?v=111b3')
 	link(rel='stylesheet', href='/css/p111b_horizontal_ui.css?v=111b4')
 	link(rel='stylesheet',href='/css/mobile-ui.css?v=6')
-	
+	link(rel='stylesheet', href='/css/settings-ui.css?v=119-classic3')
+	script(src='/js/settings-ui.js?v=119-line')
+
 block Jungle
 	span#PUBLIC= PUBLIC ? "true" : undefined
 	span#URL= `${locals.PROTOCOL}://${locals.HOST}:${locals.PORT}/${locals._id}`
@@ -179,6 +184,13 @@ block Middle
 						input#deny-friend(type='checkbox')
 			section.setting-section
 				h3.setting-section-title 게임 및 표시
+				div.setting-row.setting-ui-row
+					div.setting-label-group
+						label.setting-label(for='setting-ui') UI 설정
+					div.setting-input-wrap
+						select#setting-ui
+							option(value='modern') 파얼끄투
+							option(value='classic') 오리지널 끄투2
 				div.setting-row
 					div.setting-label-group
 						span.setting-label 자동 준비
@@ -213,7 +225,7 @@ block Middle
 			div.setting-actions-left
 				button#setting-server(type='button')= L('changeServer')
 			div.setting-actions-right
-				button#setting-ok(type='button')= L('save')
+				button#setting-ok(type='button') 적용
 	+Dialog('GameAlertDiag', 362, 158, '알림', true)
 		div#game-alert-message.game-alert-message(role='status', aria-live='polite')
 		div.game-alert-actions
@@ -430,6 +442,7 @@ block Middle
 			div#profile-record
 		div.dialog-bar.tail-button
 			button#profile-whisper= L('whisper')
+			button#withdraw-account(type='button', hidden=true) 회원 탈퇴
 			button#profile-shut= L('shut')
 			button#profile-kick= L('kick')
 			button#profile-level= L('aiSetting')

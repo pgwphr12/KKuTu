@@ -92,7 +92,7 @@
       for(var j=match.index;j<match.index+match[0].length;j++)out.add(j);
     }
   }
-  function mask(value){
+  function mask(value, wholeWord){
     if(value==null)return '';
     var str=String(value);
     if(!str)return str;
@@ -102,16 +102,19 @@
     for(var a=0;a<ALLOWED.length;a++)spans(chars,ALLOWED[a],ignored);
     for(var i=0;i<TERMS.length;i++){
       var term=TERMS[i].toLowerCase(), re=new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g');
-      spans(chars,re,hits);
+      if(!wholeWord || s===term)spans(chars,re,hits);
     }
-    for(var k=0;k<PATTERNS.length;k++)spans(chars,PATTERNS[k],hits);
+    for(var k=0;k<PATTERNS.length;k++){
+      if(!wholeWord)spans(chars,PATTERNS[k],hits);
+      else if(new RegExp('^(?:'+PATTERNS[k].source+')$').test(s))spans(chars,PATTERNS[k],hits);
+    }
     var indices=new Set();
     orig.forEach(function(c,i){ if(c.normalize('NFKC')==='\u1169')indices.add(i); });
     hits.forEach(function(j){if(!ignored.has(j))chars[j].indices.forEach(x=>indices.add(x));});
     indices.forEach(function(j){if(!IGNORABLE.test(orig[j]))orig[j]='*';});
     return orig.join('');
   }
-  var api={mask:mask, version:'p111b-20261026', terms:TERMS};
+  var api={mask:mask, maskWord:function(value){return mask(value,true);}, version:'p111b-20261026', terms:TERMS};
   // Integrated gateway may use a remote game script defining its own badWords().
   // In that case, install the same filter after the page's synchronous scripts load.
   if(typeof window!=='undefined' && window.addEventListener){

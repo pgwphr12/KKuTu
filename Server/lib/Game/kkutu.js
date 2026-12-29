@@ -229,6 +229,7 @@ exports.Client = function(socket, profile, sid){
 	
 	if(profile){
 		my.id = profile.id;
+        Object.defineProperty(my, 'accountSession', {value: sid});
 		my.profile = profile;
 		/* 망할 셧다운제
 		if(Cluster.isMaster){
@@ -461,6 +462,11 @@ exports.Client = function(socket, profile, sid){
 			R.go({ result: 200 });
 		}else DB.users.findOne([ '_id', my.id ]).on(function($user){
 			var first = !$user;
+            if (first && my.accountLoaded) {
+                if (my.socket) my.socket.close();
+                return R.go({result: 401});
+            }
+            my.accountLoaded = true;
 			var black = first ? "" : $user.black;
 			/* Enhanced User Block System [S] */
 			const blockedUntil = (first || !$user.blockedUntil) ? null : $user.blockedUntil;
@@ -506,7 +512,12 @@ exports.Client = function(socket, profile, sid){
 			my.data = new exports.Data($user.kkutu);
 			my.money = Number($user.money);
 			my.friends = $user.friends || {};
-			if(first) my.flush();
+			if(first) {
+                DB.createAccount(my.accountSession, my.id).then(created => {
+                    if (created) my.flush();
+                    else if (my.socket) my.socket.close();
+                }).catch(() => my.socket.close());
+            }
 			else{
 				my.checkExpire();
 				my.okgCount = Math.floor((my.data.playTime || 0) / PER_OKG);
@@ -530,7 +541,7 @@ exports.Client = function(socket, profile, sid){
 			R.go({ id: my.id, prev: 0 });
 			return R;
 		}
-		DB.users.upsert([ '_id', my.id ]).set(
+		DB.users.update([ '_id', my.id ]).set(
 			!isNaN(my.money) ? [ 'money', my.money ] : undefined,
 			(my.data && !isNaN(my.data.score)) ? [ 'kkutu', my.data ] : undefined,
 			(my.requireNickname !== undefined) ? [ 'requireNickname', my.requireNickname === true ] : undefined,
@@ -540,6 +551,11 @@ exports.Client = function(socket, profile, sid){
 		).on(function(__res){
 			DB.redis.getGlobal(my.id).then(function(_res){
 				DB.redis.putGlobal(my.id, my.data.score).then(function(res){
+                    if (DB.scoreRedis) {
+                        DB.users.findOne(['_id', my.id]).limit(['_id', true]).on(user => {
+                            if (!user) DB.scoreRedis.zrem('KKuTu_Score', my.id, () => {});
+                        });
+                    }
 					JLog.log(`FLUSHED [${my.id}] PTS=${my.data.score} MNY=${my.money}`);
 					R.go({ id: my.id, prev: _res });
 				});
@@ -756,7 +772,7 @@ exports.Client = function(socket, profile, sid){
 		
 		if(!$room) return;
 		if($room.master != my.id) return;
-		if($room.players.length < 2) return my.sendError(411);
+		if($room.players.length < 2 && !$room.opts.solo) return my.sendError(411);
 		
 		$room.ready();
 	};
@@ -944,7 +960,7 @@ exports.Room = function(room, channel){
 		if(my.gaming){
 			return caller.send('error', { code: 416, target: my.id });
 		}
-		if(!my.rule.ai){
+		if(!my.rule.ai || my.opts.solo){
 			return caller.sendError(415);
 		}
 		my.players.push(new exports.Robot(null, my.id, level, style));
@@ -1104,7 +1120,7 @@ exports.Room = function(room, channel){
 				my.opts.injpick = (room.opts.injpick || []).filter(function(item){ return ij.includes(item); });
 			}else my.opts.injpick = [];
 		}
-		if(!my.rule.ai){
+		if(!my.rule.ai || my.opts.solo){
 			while(my.removeAI(false, true));
 		}
 		for(i in my.players){
@@ -1168,8 +1184,11 @@ exports.Room = function(room, channel){
 			}
 		}
 		if(!DIC[my.master]) return;
-		if(len < 2) return DIC[my.master].sendError(411);
-		if(i = my.preReady(teams)) return DIC[my.master].sendError(i);
+		if(my.opts.solo){
+            if(len !== 1 || DIC[my.master].form !== 'J') return DIC[my.master].sendError(490);
+            delete my._avTeam;
+        }else if(len < 2) return DIC[my.master].sendError(411);
+		if(i = my.preReady(my.opts.solo ? null : teams)) return DIC[my.master].sendError(i);
 		if(all){
 			my._teams = teams;
 			my.start();

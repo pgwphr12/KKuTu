@@ -144,7 +144,7 @@ Server.post("/profile", function(req, res){
 
 	function saveExordial(done){
 		if(!hasExordial) return done();
-		MainDB.users.upsert([ '_id', uid ]).set([ 'exordial', exordial ]).on(function(){
+		MainDB.users.update([ '_id', uid ]).set([ 'exordial', exordial ]).on(function(){
 			req.session.profile.exordial = exordial;
 			done();
 		});
@@ -192,7 +192,7 @@ Server.post("/profile", function(req, res){
 				}
 			}
 
-			MainDB.users.upsert([ '_id', uid ]).set(
+			MainDB.users.update([ '_id', uid ]).set(
 				[ 'nickname', nickname ],
 				[ 'nickChanged', String(Date.now()) ],
 				[ 'requireNickname', false ],

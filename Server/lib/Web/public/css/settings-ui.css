@@ -1,0 +1,313 @@
+#SettingDiag .setting-categories {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    margin: 0 0 8px;
+}
+#SettingDiag .setting-categories button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    padding: 8px 2px;
+    border: 1px solid #cbd7c6;
+    border-radius: 8px;
+    background: #fff;
+    color: #354535;
+    font-size: 13px;
+    line-height: 1.35;
+    word-break: keep-all;
+}
+#SettingDiag .setting-categories button[aria-pressed="true"] {
+    background: #46773b;
+    color: white;
+    border-color: #46773b;
+}
+#SettingDiag .setting-categories button:focus-visible,
+#SettingDiag #setting-ui:focus-visible { outline: 2px solid #2772bc; outline-offset: -2px; }
+#SettingDiag .setting-section[hidden] { display: none !important; }
+#SettingDiag .setting-categories + .setting-content .setting-section-title { display: none; }
+#SettingDiag #setting-ui {
+    max-width: 100%;
+    min-width: 0;
+    height: 34px;
+    padding: 4px;
+    box-sizing: border-box;
+    font-size: 13px;
+}
+#SettingDiag .setting-ui-row { gap: 8px; }
+@media (max-width: 380px) {
+    #SettingDiag .setting-categories button { font-size: 12px; }
+    #SettingDiag .setting-ui-row { flex-wrap: wrap; }
+}
+
+/* Classic game panels retain the layout and controls of each device. */
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag, #GameAlertDiag, #p111b-global-alert, #p111b-ui-dialog-overlay .p111b-ui-dialog-panel) {
+    color: #111 !important;
+    background: #eee !important;
+    border-color: #ccc !important;
+    border-radius: 10px !important;
+    box-shadow: 0 1px 1px #141414 !important;
+}
+html[data-game-ui="classic"] :is(.dialog-head, .p111b-global-alert-head, .p111b-ui-dialog-head) {
+    color: #222 !important;
+    background: #ddd !important;
+    border-color: #ccc !important;
+    border-radius: 5px !important;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag) :is(.rq-section, .setting-section, .rq-info-box, .rq-option-grid .dialog-opt, .rq-footer, .setting-actions) {
+    background: #eee !important;
+    border-color: #ccc !important;
+    border-radius: 5px;
+    box-shadow: none;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag) :is(.rq-section-title, .rq-label, .setting-label, .dialog-opt label) {
+    color: #222 !important;
+    border-color: #ccc;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag) :is(.rq-desc, .setting-desc) {
+    color: #555;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag) :is(input, select) {
+    accent-color: #444;
+    border-color: #aaa;
+    border-radius: 5px;
+    color: #111;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag, #CommunityDiag, #ProfileDiag, #DressDiag, #p111b-global-alert, #p111b-ui-dialog-overlay) button:not(.closeBtn, .p111b-ui-dialog-close, .p111b-global-alert-close, #withdraw-account) {
+    color: #111 !important;
+    background: #ddd !important;
+    border: 1px solid #aaa !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag, #CommunityDiag, #ProfileDiag, #DressDiag, #p111b-global-alert, #p111b-ui-dialog-overlay) button:not(.closeBtn, #withdraw-account):is(:active, [aria-pressed="true"], .selected, #setting-ok) {
+    color: #eee !important;
+    background: #444 !important;
+}
+html[data-game-ui="classic"] #CommunityDiag :is(.p114-friend-name, .p114-friend-state, .p114-friend-memo, .p114-friend-empty) {
+    color: #333;
+}
+html[data-game-ui="classic"].mobile-play #Middle { background: #232323; }
+html[data-game-ui="classic"].mobile-play #Middle > .Product {
+    background: #eee;
+    border-color: #ccc;
+    border-radius: 0 !important;
+    color: #111;
+    box-shadow: 0 2px 1px #ddd;
+}
+html[data-game-ui="classic"].mobile-play #Middle > .Product > .product-title {
+    background: #ddd;
+    color: #222;
+    border-radius: 5px !important;
+}
+html[data-game-ui="classic"].mobile-play #Middle > .kkutu-menu,
+html[data-game-ui="classic"].mobile-play #Middle > .ChatBox > .product-body {
+    background: #eee;
+    box-shadow: none;
+}
+html[data-game-ui="classic"].mobile-play #Middle .kkutu-menu button {
+    background: #ddd !important;
+    color: #111 !important;
+    border-radius: 5px !important;
+}
+html[data-game-ui="classic"].mobile-play #Middle .kkutu-menu button#NewRoomBtn { background: #8ec0f3 !important; }
+html[data-game-ui="classic"].mobile-play #Middle .kkutu-menu button#ReadyBtn { background: #ffc67f !important; }
+html[data-game-ui="classic"].mobile-play #Middle .kkutu-menu button#StartBtn { background: #ffb576 !important; }
+html[data-game-ui="classic"].mobile-play #Middle .kkutu-menu button#ExitBtn { background: #ffadad !important; }
+html[data-game-ui="classic"].mobile-play #Middle .kkutu-menu button:is([aria-pressed=true], [aria-expanded=true], .toggled, :active) {
+    background: #444 !important;
+    color: #eee !important;
+}
+html[data-game-ui="classic"].mobile-play #Middle > .RoomListBox .rooms-item {
+    background: #e4e4e4;
+    color: #111;
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 1px 1px #777;
+}
+html[data-game-ui="classic"].mobile-play #Middle > .RoomListBox .rooms-gaming { background: #fbb; }
+html[data-game-ui="classic"].mobile-play #Middle > .RoomListBox .rooms-create { background: #8ec0f3; }
+html[data-game-ui="classic"].mobile-play :is(#Talk, #game-input, #ChatBtn) {
+    color: #111 !important;
+    border-color: #aaa !important;
+    border-radius: 5px !important;
+}
+html[data-game-ui="classic"].mobile-play #ChatBtn { background: #ddd !important; }
+
+/* Original KKuTu dialog dimensions are content sizes, excluding the 5px frame. */
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag, #PracticeDiag) {
+    box-sizing: content-box !important;
+    width: min(300px, calc(100vw - 26px)) !important;
+    max-height: calc(100dvh - 26px) !important;
+    padding: 5px !important;
+}
+html[data-game-ui="classic"] #RoomDiag { height: 375px !important; }
+html[data-game-ui="classic"] #QuickDiag { height: 230px !important; }
+html[data-game-ui="classic"] #SettingDiag { height: 240px !important; }
+html[data-game-ui="classic"] #PracticeDiag { height: 135px !important; }
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag, #PracticeDiag) .dialog-head {
+    box-sizing: content-box;
+    height: 12px !important;
+    min-height: 0 !important;
+    padding: 3px !important;
+    margin: 0 0 5px;
+    font-size: 11px;
+    line-height: 12px;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag, #PracticeDiag) .dialog-head .dialog-title {
+    width: calc(100% - 20px) !important;
+    font-size: 11px;
+    line-height: 12px;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag, #SettingDiag) .dialog-body {
+    height: calc(100% - 24px) !important;
+    font-size: 13px;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-content {
+    display: block;
+    padding: 0;
+    scrollbar-width: thin;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-section {
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-section-title,
+html[data-game-ui="classic"] #RoomDiag .rq-desc,
+html[data-game-ui="classic"] #RoomDiag #room-injpick-panel > label { display: none; }
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-row {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 0;
+    gap: 0;
+    border: 0;
+    padding: 3px 0;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-row .rq-input-wrap { max-width: none; }
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-label {
+    text-align: center;
+    font-size: 13px;
+    font-weight: normal;
+    line-height: 18px;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-row .rq-input-wrap :is(input, select) {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: none !important;
+    height: 22px !important;
+    min-height: 0 !important;
+    padding: 1px 4px !important;
+    font-size: 13px;
+    border-radius: 5px;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-info-box {
+    display: block;
+    text-align: center;
+    padding: 3px 0;
+    margin: 0;
+    border: 0;
+    color: #111;
+    line-height: 16px;
+    font-size: 13px;
+}
+html[data-game-ui="classic"] #QuickDiag .rq-info-box {
+    grid-column: 1 / -1;
+    min-height: 0;
+    padding: 2px 0;
+}
+html[data-game-ui="classic"] #QuickDiag .rq-info-box:has(#quick-queue:empty) { display: none; }
+html[data-game-ui="classic"] #RoomDiag .rq-info-box {
+    min-height: 44px;
+    font-size: 11px;
+    text-align: left;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-section:has(.rq-option-grid) {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    align-items: center;
+    min-height: 59px;
+    padding: 3px 0;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-section:has(.rq-option-grid) .rq-section-title {
+    display: block;
+    text-align: center;
+    font-size: 13px;
+    font-weight: normal;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-option-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-option-grid .dialog-opt {
+    width: auto;
+    min-height: 18px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    white-space: nowrap;
+    line-height: 18px;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-option-grid .dialog-opt label {
+    font-size: 12px;
+    font-weight: normal;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-option-grid .dialog-opt input {
+    margin: 2px 3px 0 0 !important;
+    width: 13px !important;
+    height: 13px !important;
+    min-height: 0;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-footer,
+html[data-game-ui="classic"] #SettingDiag .setting-actions {
+    padding: 0;
+    margin: 5px 0 0;
+    border: 0;
+    justify-content: flex-end;
+}
+html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-footer button,
+html[data-game-ui="classic"] #SettingDiag .setting-actions button,
+html[data-game-ui="classic"] #PracticeDiag .tail-button button {
+    box-sizing: border-box;
+    width: 80px !important;
+    min-width: 0 !important;
+    height: 20px !important;
+    min-height: 0 !important;
+    padding: 0 4px !important;
+    line-height: 18px;
+    margin: 0 5px 0 0;
+    font-size: 13px;
+    font-weight: normal;
+}
+html[data-game-ui="classic"] #SettingDiag .setting-categories { margin-bottom: 4px; }
+html[data-game-ui="classic"] #SettingDiag .setting-categories button { padding: 4px 0; font-size: 12px; }
+html[data-game-ui="classic"] #SettingDiag .setting-section { padding: 0; border: 0; }
+html[data-game-ui="classic"] #SettingDiag :is(.setting-row, .setting-range-row, .setting-action-row) {
+    min-height: 0;
+    padding: 3px 0;
+    gap: 4px;
+    border: 0;
+}
+html[data-game-ui="classic"] #SettingDiag .setting-desc { display: none; }
+html[data-game-ui="classic"] #SettingDiag .setting-label { font-size: 12px; font-weight: normal; }
+html[data-game-ui="classic"] #SettingDiag #setting-ui { height: 24px; }
+html[data-game-ui="classic"] #SettingDiag .setting-actions { justify-content: space-between; }
+html[data-game-ui="classic"] #PracticeDiag .dialog-bar { margin: 2px 0; }
+html[data-game-ui="classic"] #PracticeDiag .dialog-body { overflow-y: auto; max-height: calc(100% - 24px); }
+html[data-game-ui="classic"] #PracticeDiag .dialog-bar select {
+    box-sizing: border-box;
+    width: calc(100% - 100px);
+    height: 22px;
+}
+html[data-game-ui="classic"] #PracticeDiag .dialog-bar h4 { padding-top: 3px; }
+@media (max-width: 325px) {
+    html[data-game-ui="classic"] :is(#RoomDiag, #QuickDiag) .rq-section:has(.rq-option-grid) {
+        grid-template-columns: 74px minmax(0, 1fr);
+    }
+}

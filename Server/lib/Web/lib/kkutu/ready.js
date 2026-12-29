@@ -574,6 +574,7 @@ $(document).ready(function(){
 		showDialog($stage.dialog.wordPlus);
 	});
 	$stage.menu.invite.on('click', function(e){
+        $('#invite-robot, #invite-ai-level, #invite-ai-style').toggle(!$data.room.opts.solo);
 		showDialog($stage.dialog.invite);
 		updateUserList(true);
 	});

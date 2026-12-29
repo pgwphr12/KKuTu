@@ -1,0 +1,32 @@
+:is(.RoomBox, .GameBox) .product-title:has(> .room-head-mode) {
+    display: flex;
+    align-items: center;
+    clear: both;
+}
+:is(.RoomBox, .GameBox) .product-title > h5 {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+:is(.RoomBox, .GameBox) .product-title > :is(.room-head-title, .room-head-mode) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+:is(.RoomBox, .GameBox) .product-title > .room-head-title {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 40%;
+}
+:is(.RoomBox, .GameBox) .product-title > .room-head-mode {
+    flex: 0 1 auto;
+    margin-left: auto;
+    width: auto;
+}
+.mobile-play .RoomBox .product-title > .room-head-title {
+    flex-basis: 100%;
+    max-width: none;
+}
+.mobile-play .RoomBox .product-title > .room-head-mode {
+    flex: 1 1 35%;
+}
+

@@ -143,7 +143,7 @@ exports.roundReady = function(){
 			round: my.game.round,
 			char: my.game.char,
 			subChar: my.game.subChar,
-            prefixes: Const.GAME_TYPE[my.mode] === "KKU" ? koreanPrefixes.call(my, my.game.char, my.game.subChar) : undefined,
+            prefixes: displayPrefixes(my),
 			mission: my.game.mission
 		}, true);
 		my.game.turnTimer = setTimeout(my.turnStart, 2400);
@@ -170,7 +170,7 @@ exports.turnStart = function(force){
 		turn: my.game.turn,
 		char: my.game.char,
 		subChar: my.game.subChar,
-            prefixes: Const.GAME_TYPE[my.mode] === "KKU" ? koreanPrefixes.call(my, my.game.char, my.game.subChar) : undefined,
+            prefixes: displayPrefixes(my),
 		speed: speed,
 		roundTime: my.game.roundTime,
 		turnTime: my.game.turnTime,
@@ -293,7 +293,7 @@ exports.submit = function(client, text){
             var protect = my.opts.stackkill;
             if(protect || (!my.opts.unknown && !firstMove && !my.opts.manner)){
                 var query = StackKill.query(my, preChar, preSubChar, text, Const,
-                    Const.GAME_TYPE[my.mode] === 'KKU' ? koreanPrefixes.call(my, preChar, preSubChar) : undefined, !protect);
+                    koreanPrefixes.call(my, preChar, preSubChar), !protect);
                 if(!query) return protect ? denied(483) : approved();
                 var finished = false;
                 var checkTimer = setTimeout(function(){finish(null, true);}, 4000);
@@ -363,9 +363,11 @@ exports.submit = function(client, text){
         }
         if(text.length <= l) return false;
 		if(my.game.wordLength && text.length != my.game.wordLength) return false;
-		if(type == "KAP") return (text.slice(-1) == char) || (text.slice(-1) == subChar);
+		if(type == "KAP" || l === 1){
+            const edge = type === "KAP" ? text.slice(-1) : text[0];
+            return koreanPrefixes.call(my, char, subChar).includes(edge);
+        }
 		switch(l){
-			case 1: return (text[0] == char) || (text[0] == subChar);
 			case 2: return (text.substr(0, 2) == char);
 			case 3: return (text.substr(0, 3) == char) || (text.substr(0, 2) == char.slice(1));
 			default: return false;
@@ -483,7 +485,7 @@ exports.readyRobot = function(robot){
 			var prefixes = new Set(), filters, patterns = [];
 			checks.forEach(function(check){
 				var sub = getSubChar.call(my, check.char);
-				var keys = gameType === 'KKU' ? koreanPrefixes.call(my, check.char, sub) : [check.char, sub].filter(Boolean);
+				var keys = koreanPrefixes.call(my, check.char, sub);
 				var args = StackKill.query(my, check.char, sub, check.word, Const, keys);
 				if(!args) return;
 				check.pattern = args[0][1];
@@ -562,7 +564,7 @@ function getAuto(char, subc, type, excludeWord){
 	var MAN = DB.kkutu_manner[my.rule.lang];
 	var bool = type == 1;
 	
-	adc = char + (subc ? ("|"+subc) : "");
+	adc = koreanPrefixes.call(my, char, subc).join('|');
 	switch(gameType){
 		case 'KKU':
             adv = StackKill.prefixPattern(koreanPrefixes.call(my, char, subc));
@@ -586,22 +588,6 @@ function getAuto(char, subc, type, excludeWord){
 	if(!char){
 		console.log(`Undefined char detected! key=${key} type=${type} adc=${adc}`);
 	}
-	if(gameType === 'KKU' || my.opts.robloxdueum || my.opts.freedueum){
-        produce();
-        return R;
-    }
-	if(gameType === 'KKU' || my.opts.robloxdueum || my.opts.freedueum){
-        produce();
-        return R;
-    }
-	if(gameType === 'KKU' || my.opts.robloxdueum || my.opts.freedueum){
-        produce();
-        return R;
-    }
-	if(gameType === 'KKU' || my.opts.robloxdueum || my.opts.freedueum){
-        produce();
-        return R;
-    }
 	if(gameType === 'KKU' || my.opts.robloxdueum || my.opts.freedueum){
         produce();
         return R;
@@ -711,10 +697,27 @@ function getChar(text){
 	}
 };
 // A two-syllable ending must also allow a two-syllable prefix.
+function displayPrefixes(room){
+    const type = Const.GAME_TYPE[room.mode];
+    if(type !== 'KKU' && (!room.opts.freedueum || room.rule.lang !== 'ko')) return;
+    const prefixes = koreanPrefixes.call(room, room.game.char, room.game.subChar);
+    if(type === 'KKU' || prefixes.length > 1) return prefixes;
+}
 function koreanPrefixes(char, subChar){
     const options = new Set([char]);
     if(subChar) options.add(subChar);
     for(const prefix of [...options]){
+        if(this.opts.freedueum){
+            const code = prefix.charCodeAt(0) - 0xAC00;
+            const initial = Math.floor(code / 588);
+            if(initial === 5 || initial === 2){
+                // Keep the vowel, final consonant and remaining syllables.
+                const alternatives = initial === 5 ? [2, 11] : [11, 5];
+                const change = target => String.fromCharCode(0xAC00 + target * 588 + code % 588) + prefix.slice(1);
+                for(const target of alternatives) options.add(change(target));
+            }
+            continue;
+        }
         if(prefix.length < 2) continue;
         const changed = getSubChar.call(this, prefix[0]);
         if(changed) options.add(changed + prefix.slice(1));

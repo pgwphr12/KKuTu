@@ -292,6 +292,9 @@ function attachWafGateway(edgeServer){
 require('./unified-server').install(Server, DB, {});
 // Additive partner federation protocol. This does not replace unified-server.
 require('../federation/mount').install(Server, DB);
+const withdraw = require('./routes/withdraw');
+Server.use(withdraw.checkSession(DB));
+withdraw.run(Server, DB);
 ROUTES.forEach(function(v){
 	require(`./routes/${v}`).run(Server, WebInit.page);
 });
@@ -303,18 +306,6 @@ Server.get("/", function(req, res){
 	DB.session.findOne([ '_id', req.session.id ]).on(function($ses){
 		// DB 세션이 잠깐 누락되어도 Express 로그인 세션이 살아 있으면
 		// 로그인 사용자를 게스트로 떨어뜨리지 않고 즉시 복구한다.
-		if(!$ses && req.session.profile && req.session.profile.id){
-			var profile = req.session.profile;
-			profile.sid = req.session.id;
-
-			return DB.session.upsert([ '_id', req.session.id ]).set({
-				'profile': profile,
-				'createdAt': Date.now()
-			}).on(function(){
-				onFinish({ _id: req.session.id, profile: profile });
-			});
-		}
-
 		if(global.isPublic){
 			onFinish($ses);
 		}else{

@@ -1,0 +1,36 @@
+#ProfileDiag #withdraw-account {
+    float: none;
+    margin: 6px auto;
+    display: block;
+    color: #a52323;
+    background: #fff;
+    border: 1px solid #dca6a6;
+    padding: 6px 14px;
+    height: auto;
+    width: auto;
+}
+.withdraw-dialog {
+    position: fixed;
+    margin: auto;
+    inset: 0;
+    width: min(380px, 90vw);
+    max-height: 85dvh;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 14px;
+    padding: 20px;
+    background: white;
+    color: #26312d;
+    font: 16px/1.55 sans-serif;
+}
+.withdraw-dialog::backdrop { background: #0008; }
+.withdraw-dialog h2 { font-size: 20px; margin: 0; }
+.withdraw-dialog p { margin: 14px 0; }
+.withdraw-dialog input { display: block; box-sizing: border-box; width: 100%; font-size: 16px; padding: 10px; }
+.withdraw-dialog footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+.withdraw-dialog button { float: none; height: auto; width: auto; padding: 10px 16px; border: 0; border-radius: 8px; font-size: 16px; }
+.withdraw-dialog button:last-child { background: #a52323; color: white; }
+.withdraw-dialog button:disabled { opacity: .5; }
+.withdraw-dialog [role=alert] { color: #a52323; }
+
+#ProfileDiag #withdraw-account[hidden] { display: none; }

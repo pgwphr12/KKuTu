@@ -69,58 +69,34 @@
     padding: 0;
     z-index: 110;
 }
-.Menu > .menu-servernav > summary {
+.Menu > .menu-servernav summary {
     list-style: none;
     user-select: none;
 }
-.Menu > .menu-servernav > summary::-webkit-details-marker { display: none; }
-.Menu > .menu-servernav > summary::marker { content: ''; }
-.Menu > .menu-servernav > summary::after {
-    content: '';
-    display: inline-block;
-    margin: 0 0 2px 6px;
-    width: 5px;
-    height: 5px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: rotate(45deg);
+.Menu > .menu-servernav summary::-webkit-details-marker { display: none; }
+.Menu > .menu-servernav summary::marker { content: ''; }
+.Menu > .menu-servernav > #menu-item-SERVERLIST[open] {
+    padding-top: 12px !important;
+    height: auto !important;
+    box-shadow: 0 2px 2px #141414;
 }
-.Menu > .menu-servernav[open] > summary::after {
-    transform: rotate(225deg);
-    margin-bottom: -1px;
+.Menu > .menu-servernav > #menu-item-SERVERLIST:hover,
+.Menu > .menu-servernav > #menu-item-SERVERLIST[open] {
+    background-color: #7CC4F8 !important;
+    box-shadow: 0 2px 2px #141414;
 }
-.Menu .menu-servernav-panel {
-    display: none;
-    position: absolute;
-    top: 30px;
-    left: 0;
-    width: 153px;
-    padding: 5px;
-    border: 1px solid #74B5E6;
-    border-radius: 0 0 6px 6px;
-    box-sizing: border-box;
-    background: #EEF8FF;
-    box-shadow: 0 5px 10px rgba(25, 63, 99, .18);
-}
-.Menu > .menu-servernav[open] > .menu-servernav-panel { display: block; }
-@media (hover: hover) and (pointer: fine) {
-    .Menu > .menu-servernav:hover > .menu-servernav-panel { display: block; }
-}
-.Menu .menu-servernav-link {
+.Menu .menu-servernav .menu-btn[open] .menu-sub-separator,
+.Menu .menu-servernav .menu-btn[open] .menu-sub-btn {
     display: block;
-    padding: 8px 10px;
-    border-radius: 4px;
-    font-size: 14px;
-    line-height: 20px;
-    color: #123B59;
+}
+.Menu .menu-servernav .menu-btn .menu-sub-btn {
+    float: none;
+    width: 100%;
+    color: inherit;
     text-decoration: none;
-    white-space: nowrap;
 }
-.Menu .menu-servernav-link:hover,
-.Menu .menu-servernav-link:focus-visible {
-    color: #103650;
-    background-color: #CEE8FA;
-}
+.Menu .menu-servernav .menu-sub-btn:focus-visible,
+.Menu .menu-servernav .menu-sub-btn:hover { text-decoration: underline; }
 /* The original mobile menu uses a 3px flex gap, not wrapper margins. */
 @media screen and (max-width: 767px) {
     .Menu > #menu-item-HOME,
@@ -145,8 +121,9 @@
     .Menu > .menu-servernav > #menu-item-SERVERLIST { width: 90px !important; min-width: 0 !important; }
     .Menu > #menu-item-PARKEOLRU { width: 100px !important; min-width: 0 !important; }
     .Menu > #account { margin-left: auto; }
+    .Menu > .menu-servernav > #menu-item-SERVERLIST[open] { padding: 9px 4px 5px !important; }
+    .Menu .menu-servernav .menu-btn .menu-sub-btn { font-size: 12px; }
     .Menu > #menu-item-HOME:hover,
-    .Menu > .menu-servernav > #menu-item-SERVERLIST:hover,
     .Menu > #menu-item-PARKEOLRU:hover {
         padding: 6px 4px !important;
         height: 30px !important;
