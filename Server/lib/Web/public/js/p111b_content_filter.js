@@ -123,7 +123,10 @@
   // In that case, install the same filter after the page's synchronous scripts load.
   if(typeof window!=='undefined' && window.addEventListener){
     window.addEventListener('DOMContentLoaded',function(){
-      if(typeof window.badWords==='function')window.badWords=mask;
+      if(typeof window.badWords==='function') {
+        var displayMask = window.badWords;
+        window.badWords = function(value){ return displayMask(value); };
+      }
     },{once:true});
   }
   return api;

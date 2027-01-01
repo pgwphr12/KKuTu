@@ -91,7 +91,7 @@ mixin separator(len)
 	
 mixin PageHead(min)
 	//- 공통 비차단 알림: 페이지별 스크립트보다 먼저 등록합니다.
-	link(rel='stylesheet', href='/css/p111b_universal_alert.css?v=113-motion-20261218')
+	link(rel='stylesheet', href='/css/p111b_universal_alert.css?v=120a8')
 	link(rel='stylesheet', href='/css/p111b_choice_dialog.css?v=113-motion-20261218')
 	link(rel='stylesheet', href='/css/p115_dictionary_202612.css?v=1')
 	script(type='text/javascript', src='/js/p111b_universal_alert.js?v=113-close-20261218')
@@ -105,7 +105,7 @@ mixin PageHead(min)
 	
 	if PUBLIC && !SESSION.admin
 		//script(type='text/javascript', src='/js/google.js')
-	script(type='text/javascript', src='/js/p111b_content_filter.js?v=118h')
+	script(type='text/javascript', src='/js/p111b_content_filter.js?v=120a1')
 	script(type='text/javascript', src='/js/global.min.js?v=116-ui2')
 	if !min
 		//script(type='text/javascript', src='/js/facebook.js')
@@ -135,7 +135,11 @@ mixin Expl(text, width)
 
 mixin Product(id)
 	div(class=id+'Box Product')
-		h5.product-title!= L(id)
+		h5.product-title
+			if id === 'Chat'
+				span#chat-latency(style='display:block!important; float:right; margin-right:5px; font-variant-numeric:tabular-nums; white-space:nowrap', tabindex='0', aria-describedby='chat-colo') —
+				b#chat-colo(role='tooltip', style='display:none; position:fixed; z-index:10000; padding:6px 10px; background:#27352d; color:white; border-radius:6px; font-size:12px; white-space:nowrap; pointer-events:none')
+			!= L(id)
 		div.product-body
 			if block
 				block

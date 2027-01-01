@@ -41,6 +41,21 @@ const GUEST_IMAGE = "/img/kkutu/guest.png";
 const MAX_OKG = 18;
 const PER_OKG = 600000;
 
+// A TCP connection can stay open after the network disappears.
+const connections = new Map();
+const watchdog = setInterval(function(){
+	const now = Date.now();
+	for(const [socket, lastPong] of connections){
+		if(now - lastPong >= 15000){
+			connections.delete(socket);
+			socket.terminate();
+		}else if(socket.readyState === 1){
+			socket.ping();
+		}
+	}
+}, 5000);
+watchdog.unref();
+
 exports.NIGHT = false;
 exports.init = function(_DB, _DIC, _ROOM, _GUEST_PERMISSION, _CHAN){
 	var i, k;
@@ -231,7 +246,9 @@ exports.Client = function(socket, profile, sid){
 	if(profile){
 		my.id = profile.id;
         Object.defineProperty(my, 'accountSession', {value: sid});
-		my.profile = profile;
+		my.profile = Object.assign({}, profile);
+		delete my.profile.image;
+		delete my.profile.customAvatar;
 		/* 망할 셧다운제
 		if(Cluster.isMaster){
 			my.isAjae = Ajae.checkAjae(profile.birth, profile._age);
@@ -295,18 +312,37 @@ exports.Client = function(socket, profile, sid){
 			// process.send({ type: 'okg', id: my.id, time: time });
 		};
 	}
-	socket.on('close', function(code){
-		if(ROOM[my.place]) ROOM[my.place].go(my);
-		if(my.subPlace) my.pracRoom.go(my);
-		exports.onClientClosed(my, code);
+	connections.set(socket, Date.now());
+	socket.on('pong', function(){
+		if(connections.has(socket)) connections.set(socket, Date.now());
 	});
+	my.detach = function(code){
+		connections.delete(socket);
+		if(DIC[my.id] !== my) return;
+		const room = ROOM[my.place];
+		try{
+			if(room) room.go(my);
+			if(my.subPlace) my.pracRoom.go(my);
+		}finally{
+			exports.onClientClosed(my, code, room);
+		}
+	};
+	socket.on('close', my.detach);
 	socket.on('message', function(msg){
 		var data, room = ROOM[my.place];
-		if(!my) return;
+		if(!my || (DIC[my.id] && DIC[my.id] !== my)) return;
 		if(!msg) return;
 		
-		JLog.log(`Chan @${channel} Msg #${my.id}: ${msg}`);
 		try{ data = JSON.parse(msg); }catch(e){ data = { error: 400 }; }
+		if(data && data.type === 'chatLatency'){
+			const now = Date.now();
+			if(Number.isSafeInteger(data.id) && data.id > 0 && now - (my.lastLatencyProbe || 0) >= 750){
+				my.lastLatencyProbe = now;
+				my.send('chatLatency', {id: data.id});
+			}
+			return;
+		}
+		JLog.log(`Chan @${channel} Msg #${my.id}: ${msg}`);
 		if(Cluster.isWorker) process.send({ type: "tail-report", id: my.id, chan: channel, place: my.place, msg: data.error ? msg : data });
 		
 		exports.onClientMessage(my, data);
@@ -352,6 +388,11 @@ exports.Client = function(socket, profile, sid){
 	my.send = function(type, data){
 		var i, r = data || {};
 		
+		if(type === 'chat' && typeof r.rawChat === 'string'){
+			r = Object.assign({}, r);
+			if(my.uncensored === true) r.value = r.rawChat;
+			delete r.rawChat;
+		}
 		r.type = type;
 		
 		if(socket.readyState == 1) socket.send(JSON.stringify(r));
@@ -391,7 +432,8 @@ exports.Client = function(socket, profile, sid){
 	my.chat = function(msg, code){
 		if(my.guest) return my.sendError(401);
 		if(!require('./p114-admin').chat(my,String(msg)))return;
-		my.publish('chat', { value: ContentFilter.mask(msg), notice: code ? true : false, code: code });
+		const bypass = require('./p114-admin').canBypass(my);
+		my.publish('chat', { value: bypass ? msg : ContentFilter.mask(msg), rawChat: msg, chatBypass: bypass, notice: code ? true : false, code: code });
 	};
 	my.checkExpire = function(){
 		var now = new Date();
@@ -438,7 +480,10 @@ exports.Client = function(socket, profile, sid){
 			if(my.profile) my.profile.exordial = profile.exordial;
 		}
 		// Account-level public avatar preference, synchronized to every client.
-		if(typeof profile.customAvatar === 'string' && my.profile)my.profile.customAvatar=profile.customAvatar;
+		if(typeof profile.customAvatar === 'string' && my.profile){
+			my.profile.customAvatar = profile.customAvatar;
+			my.profile.image = profile.customAvatar;
+		}
         if(typeof profile.useMoremi === 'boolean' && my.profile){
 			my.profile.useMoremi = profile.useMoremi;
 		}
@@ -464,6 +509,11 @@ exports.Client = function(socket, profile, sid){
 			R.go({ result: 200 });
 		}else DB.users.findOne([ '_id', my.id ]).on(function($user){
 			var first = !$user;
+            if (first && my.accountLoaded) {
+                if (my.socket) my.socket.close();
+                return R.go({result: 401});
+            }
+            my.accountLoaded = true;
             if (first && my.accountLoaded) {
                 if (my.socket) my.socket.close();
                 return R.go({result: 401});
@@ -505,6 +555,7 @@ exports.Client = function(socket, profile, sid){
 			if(my.profile){
 				my.profile.useMoremi = my.useMoremi;
                 my.profile.customAvatar=ProfileStore.publicAvatar(my.id);
+                my.profile.image=my.profile.customAvatar;
 				my.profile.nickname = my.nickname;
 				my.profile.title = my.nickname;
 				my.profile.name = my.nickname;
@@ -625,6 +676,7 @@ exports.Client = function(socket, profile, sid){
 					spec: spec,
 					pass: pass,
                     forceJoin: my.admin && my.forceJoin === true,
+                    chatBypass: require('./p114-admin').canBypass(my),
 					target: my.id,
 					preRoom: { id: $room.id, pw: room.password, channel: $room.channel }
 				});
@@ -635,7 +687,7 @@ exports.Client = function(socket, profile, sid){
 					if($room.kicked.indexOf(my.id) != -1){
 						return my.sendError(406);
 					}
-					if($room.password != room.password && $room.password){
+					if($room.password && $room.password != room.password && !(my.admin === true && my.forceJoin === true)){
 						$room = undefined;
 						return my.sendError(403);
 					}

@@ -1,12 +1,12 @@
 /* Friends, persistent request inbox, and room invitations. */
 (function(window){
     'use strict';
-    var selectedTab='friends',knownIncoming=new Set(),pendingInvites=[];
+    var selectedTab='friends',knownIncoming=new Set(),pendingInvites=[],notifications=[];
     function playerData(){return typeof $data!=='undefined'?$data:{};}
     function getLocal(id){return (playerData().users||{})[id];}
     function request(type,payload){
         var d=playerData();
-        if(!d.guest&&typeof ws!=='undefined'&&ws&&ws.readyState===1)send(type,payload||{},true);
+        if((!d.guest||type==='communityList'||type==='communityRead')&&typeof ws!=='undefined'&&ws&&ws.readyState===1)send(type,payload||{},true);
     }
     function message(text){notice($('<span>').text(text).html());}
     function visibleName(id,fallback){
@@ -22,8 +22,50 @@
     }
     function iconBadge(count){
         var $btn=$('#CommunityBtn'),$badge=$('#friend-request-badge');
-        if(!$badge.length)$badge=$('<b>',{id:'friend-request-badge','aria-label':'받은 요청'}).appendTo($btn);
-        $badge.text(count>99?'99+':count).toggle(count>0);
+        if(!$badge.length)$badge=$('<b>',{id:'friend-request-badge','aria-label':'읽지 않은 알림'}).appendTo($btn);
+        $badge.text(count).toggle(count>0);
+        $('#MobileMore').toggleClass('community-unread',count>0);
+        $('#community-notice').text('알림이 '+count+'개 와 있습니다. 커뮤니티 버튼을 통해 알림을 확인해 주세요.')
+            .toggle(count>0&&!playerData().place);
+    }
+    function updateBadge(){
+        var count=notifications.filter(item=>item.unread).length;
+        $('#friend-tab-notifications').text('알림'+(count?' ('+count+')':''));
+        iconBadge(playerData().opts&&playerData().opts.noNotifications?0:count);
+    }
+    function renderNotifications(){
+        var panel=$('#comm-notifications').empty(),ids={};
+        if(!notifications.length)empty(panel,'받은 알림이 없습니다.');
+        notifications.forEach(function(item){
+            var comment=item.kind==='comment';
+            var row=$('<div>').addClass('p114-friend-item');
+            var heading=comment?badWords(item.author)+'님이 내 글에 댓글을 남겼습니다.':'전체 공지';
+            var info=$('<div>').addClass('p114-friend-info').append(
+                $('<strong>').text(heading),
+                $('<div>').text(badWords(item.text)),
+                $('<small>').text(new Date(item.at).toLocaleString('ko-KR')));
+            if(comment)row.append($('<a>',{href:'/board/'+Number(item.postId),target:'_blank',rel:'noopener'}).append(info));
+            else row.append(info);
+            panel.append(row);
+            if(item.unread){
+                ids[item.kind]=Math.max(ids[item.kind]||0,item.id);
+                item.unread=false;
+            }
+        });
+        if(Object.keys(ids).length)request('communityRead',{ids:ids});
+        updateBadge();
+    }
+    function receiveNotifications(data){
+        if(data.type==='communityNotice'){
+            if(!notifications.some(item=>item.kind==='notice'&&item.id===data.id))notifications.unshift(data);
+        }else{
+            notifications=data.items;
+        }
+        render();
+    }
+    function refreshNotifications(){
+        request('communityList');
+        updateBadge();
     }
     function statusData(id,meta){
         var d=playerData(),local=getLocal(id),old=d._friends&&d._friends[id];
@@ -42,7 +84,7 @@
         return {online:!!remote,local:false,server:remote&&meta.server};
     }
     function selectTab(tab){
-        if(!['friends','incoming','outgoing','invites'].includes(tab))tab='friends';
+        if(!['friends','incoming','outgoing','invites','notifications'].includes(tab))tab='friends';
         selectedTab=tab;
         $('.p114-friend-tab').each(function(){
             var active=$(this).attr('data-tab')===tab;
@@ -57,12 +99,20 @@
         var incoming=requests.filter(r=>r.incoming===true);
         var outgoing=requests.filter(r=>r.incoming!==true);
         pendingInvites=pendingInvites.filter(r=>!r.expires||r.expires>Date.now());
-        iconBadge(incoming.length+pendingInvites.length);
+        updateBadge();
         $('#friend-tab-incoming').text('받은 요청'+(incoming.length?' ('+incoming.length+')':''));
         $('#friend-tab-outgoing').text('보낸 요청'+(outgoing.length?' ('+outgoing.length+')':''));
         $('#friend-tab-invites').text('방 초대'+(pendingInvites.length?' ('+pendingInvites.length+')':''));
         $('#friend-tab-friends').text('친구 '+Object.keys(list).length);
         if(!$stage||!$stage.dialog||!$('#CommunityDiag').is(':visible'))return;
+        if(d.guest)selectedTab='notifications';
+        $('.p114-friend-tab').not('#friend-tab-notifications').toggle(!d.guest);
+        $('.p114-friend-search,.p114-friend-summary').toggle(selectedTab!=='notifications');
+        selectTab(selectedTab);
+        if(selectedTab==='notifications'){
+            renderNotifications();
+            return;
+        }
         var $friends=$('#comm-friends').empty(),$incoming=$('#comm-incoming').empty(),$outgoing=$('#comm-outgoing').empty(),$invites=$('#comm-invites').empty();
         var byId=Object.create(null);
         metadata.forEach(m=>byId[m.id]=m);
@@ -121,7 +171,7 @@
             $invites.append($row);
         });
         selectTab(selectedTab);
-        $('#CommunityDiag .dialog-title').text('친구');
+        $('#CommunityDiag .dialog-title').text('커뮤니티');
     }
     function receive(data){
         var d=playerData();d.friends=data.friends||{};d.friendMeta=Array.isArray(data.meta)?data.meta:[];d._friends=Object.create(null);d.friendMeta.forEach(function(m){d._friends[m.id]={server:m.online?m.server:false};});d.friendRequests=Array.isArray(data.requests)?data.requests:[];
@@ -130,7 +180,7 @@
             // Honor the existing auto-deny preference without flooding the socket for a large inbox.
             if(fresh.length)request('friendDenyAll');
         }else if(fresh.length){
-            message('받은 친구 요청 '+fresh.length+'건이 있습니다. 친구 창의 받은 요청에서 확인하세요.');
+            message('받은 친구 요청 '+fresh.length+'건이 있습니다. 커뮤니티 창의 받은 요청에서 확인하세요.');
         }
         knownIncoming=new Set(incoming.map(r=>r.id));
         render();
@@ -139,7 +189,7 @@
         if(playerData().opts&&playerData().opts.df)return request('friendAddRes',{from:data.from,res:false});
         var d=playerData();d.friendRequests=d.friendRequests||[];
         if(!d.friendRequests.some(r=>r.id===data.from&&r.incoming))d.friendRequests.push({id:data.from,incoming:true,createdAt:Date.now()});
-        message('친구 요청이 왔습니다. 친구 창에서 확인하세요.');
+        message('친구 요청이 왔습니다. 커뮤니티 창에서 확인하세요.');
         render();
     }
     async function invited(data){
@@ -150,18 +200,20 @@
         }
         if(playerData().opts&&playerData().opts.di)return request('inviteRes',{from:data.from,res:false});
         pendingInvites=[data];
-        message('게임방 초대가 도착했습니다. 친구 창의 방 초대에서 확인하세요.');
+        message('게임방 초대가 도착했습니다. 커뮤니티 창의 방 초대에서 확인하세요.');
         render();
     }
     function open(showInbox){
         if(showInbox===true){
-            if((playerData().friendRequests||[]).some(r=>r.incoming===true))selectedTab='incoming';
+            if(playerData().guest||notifications.some(item=>item.unread))selectedTab="notifications";
+            else if((playerData().friendRequests||[]).some(r=>r.incoming===true))selectedTab='incoming';
             else if(pendingInvites.length)selectedTab='invites';
         }
-        request('friendList');render();
+        request('friendList');refreshNotifications();render();
     }
-    window.kkutuFriendUI={render,receive,legacyRequest,invited,open};
+    window.kkutuFriendUI={render,receive,legacyRequest,invited,open,notifications:receiveNotifications,refreshNotifications,updateBadge};
     $(function(){
+        _setInterval(function(){if(playerData().id)refreshNotifications();},5000);
         $('.p114-friend-tab').on('click',function(){selectTab($(this).attr('data-tab'));render();});
         $('#comm-friend-add').on('click',function(){
             var id=$('#friend-query').val().trim();

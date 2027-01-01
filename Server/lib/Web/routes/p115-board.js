@@ -35,6 +35,20 @@ const SCHEMA = `
         ON p115_board_posts(author_id, id DESC);
     CREATE INDEX IF NOT EXISTS p115_board_comments_post_idx
         ON p115_board_comments(post_id, id);
+    CREATE TABLE IF NOT EXISTS p115_community_announcements(
+        id bigserial PRIMARY KEY, body text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS p115_community_seen(
+        user_id text NOT NULL, kind text NOT NULL, seen_id bigint NOT NULL,
+        PRIMARY KEY(user_id,kind)
+    );
+    CREATE TABLE IF NOT EXISTS p115_community_start(
+        marker integer PRIMARY KEY, first_id bigint NOT NULL
+    );
+    INSERT INTO p115_community_start(marker,first_id)
+        SELECT 1,COALESCE(MAX(id),0) FROM p115_board_comments WHERE 1=1
+        ON CONFLICT(marker) DO NOTHING;
 `;
 
 function query(sql, params) {
@@ -178,6 +192,7 @@ const summary = `p.id, p.category, p.title, p.author_name, p.created_at,
     (SELECT count(*)::integer FROM p115_board_comments c WHERE c.post_id=p.id) AS comments,
     EXISTS(SELECT 1 FROM p115_board_comments c WHERE c.post_id=p.id AND c.is_admin) AS answered`;
 
+exports.ensureSchema = ensureSchema;
 exports.actor = actor;
 exports.run = function(app) {
     app.get('/board', handler(async (req, res, ctx) => {

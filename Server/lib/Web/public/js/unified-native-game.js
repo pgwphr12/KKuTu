@@ -874,6 +874,8 @@ function kkutuPersonalAudioInitUI(){
 $(document).ready(function(){
 	var i;
 	
+	var loginNotice = $("#Intro").attr("data-login-notice");
+	if(loginNotice) return showGuestLoginNotice(loginNotice);
 	$data.PUBLIC = $("#PUBLIC").html() == "true";
 	$data.URL = $("#URL").html();
 	$data.ROOM_PORT = $("#ROOM_PORT").html();
@@ -1097,6 +1099,24 @@ $(document).ready(function(){
 			return false;
 		}
 	});
+	// Open chat before the browser handles the quick-find shortcut.
+	document.addEventListener('keydown', function(event){
+		if(event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey ||
+			event.isComposing || event.defaultPrevented) return;
+		var talk = $stage.talk[0], target = event.target;
+		if(!talk || talk.disabled || talk.readOnly || target === talk ||
+			target.isContentEditable || $(target).closest('input,textarea,select,[role="textbox"]').length) return;
+		if($('.dialog:visible, [role="alertdialog"]:visible, [aria-modal="true"]:visible').length) return;
+		if(mobile && !$stage.talk.is(':visible')){
+			var chat = document.getElementById('MobileChat');
+			if(chat && chat.getAttribute('aria-pressed') !== 'true') chat.click();
+		}
+		if(!$stage.talk.is(':visible')) return;
+		event.preventDefault();
+		if(event.repeat) return;
+		talk.focus();
+		talk.setSelectionRange(talk.value.length, talk.value.length);
+	}, true);
 	$stage.talk.on('drop', function(e){
 		if($data.room) if($data.room.gaming){
 			e.preventDefault();
@@ -1275,7 +1295,6 @@ $(document).ready(function(){
 		showDialog($stage.dialog.setting);
 	});
 	$stage.menu.community.on('click', function(e){
-		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
         if(window.kkutuFriendUI)window.kkutuFriendUI.open(true);
 	});
@@ -1557,7 +1576,10 @@ $(document).ready(function(){
 			di: $("#deny-invite").is(":checked"),
 			dw: $("#deny-whisper").is(":checked"),
 			df: $("#deny-friend").is(":checked"),
+			noNotifications: $("#disable-notifications").is(":checked"),
 			ar: $("#auto-ready").is(":checked"),
+			uncensored: $("#disable-filter").is(":checked"),
+			lagguard: $("#lag-guard").is(":checked"),
 			su: $("#sort-user").is(":checked"),
 			ow: $("#only-waiting").is(":checked"),
 			ou: $("#only-unlock").is(":checked")
@@ -1566,7 +1588,7 @@ $(document).ready(function(){
 		// 통합 게임 화면에서도 모레미 설정을 서버에 저장해야 합니다.
 		var own = $data.users && $data.users[$data.id];
 		if(!$data.guest && own && own.profile){
-			var requested = $('#use-user-profile').is(':checked');
+			var requested = !!approvedAvatar(own) && $('#use-user-profile').is(':checked');
 			if(requested !== (own.profile.useMoremi === false)){
 				var desiredMoremi = !requested;
 				$data._moremiPending = { before: own.profile.useMoremi !== false, desired: desiredMoremi };
@@ -1986,6 +2008,7 @@ $(document).ready(function(){
 			onMessage(JSON.parse(e.data));
 		};
 		ws.onclose = function(e){
+			chatLatency.stop();
 			if(heartbeatInterval) clearInterval(heartbeatInterval);
 			var ct = L['closed'] + " (#" + e.code + ")";
 			
@@ -2135,11 +2158,17 @@ $lib.Classic.turnEnd = function(id, data){
 
 // 바보 모드(XBB) 전용 클라이언트 규칙. 서버의 Free 규칙과 대응한다.
 $lib.Free = {};
+function showFreePrompt(){
+	clearTimeout($data._fail);
+	$data._freeDisplayGeneration = ($data._freeDisplayGeneration || 0) + 1;
+	$data._char = "&lt;undefined&gt;";
+	$stage.game.display.stop(true, true).html($data._char);
+}
 $lib.Free.roundReady = function(data){
 	clearBoard();
 	$data._freeWordInfoPending = Object.create(null);
 	$data._roundTime = $data.room.time * 1000;
-	$stage.game.display.empty().text('<undefined>');
+	showFreePrompt();
 	$stage.game.chain.show().html($data.chain = 0);
 	if($data.room.opts.mission){
 		$stage.game.items.show().css('opacity', 1).html($data.mission = data.mission);
@@ -2150,8 +2179,7 @@ $lib.Free.roundReady = function(data){
 };
 $lib.Free.turnStart = function(data){
 	// 새 턴이 시작되면 이전 입력 표시 애니메이션을 즉시 무효화하고 기본 표시로 되돌린다.
-	$data._freeDisplayGeneration = ($data._freeDisplayGeneration || 0) + 1;
-	$stage.game.display.stop(true, true).empty().text('<undefined>');
+	showFreePrompt();
 	$data.room.game.turn = data.turn;
 	if(data.seq) $data.room.game.seq = data.seq;
 	if(!($data._tid = $data.room.game.seq[data.turn])) return;
@@ -2905,7 +2933,7 @@ $lib.Sock.drawMaps = function(){
 		var $c;
 		
 		for(i=0; i<len; i++){
-			$R.append($c = $("<div>").addClass("bb-char").html(text.charAt(i)));
+			$R.append($c = $("<div>").addClass("bb-char").text(text.charAt(i)));
 			// if(text.charAt(i) != "？") $c.css('color', "#EEEEEE");
 		}
 		return $R;
@@ -2956,6 +2984,98 @@ $lib.Sock.turnHint = function(data){
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+// Measure the active game connection without using the chat spam counter.
+var chatLatency = (function(){
+	var cities = {
+		ICN:'서울', GMP:'서울', PUS:'부산', HKG:'홍콩', NRT:'도쿄', HND:'도쿄', KIX:'오사카',
+		FUK:'후쿠오카', OKA:'오키나와', CTS:'삿포로', NGO:'나고야', TPE:'타이베이', KHH:'가오슝',
+		SIN:'싱가포르', MNL:'마닐라', BKK:'방콕', KUL:'쿠알라룸푸르', SGN:'호찌민', HAN:'하노이',
+		CGK:'자카르타', DEL:'뉴델리', BOM:'뭄바이', DXB:'두바이', SYD:'시드니', MEL:'멜버른',
+		LAX:'로스앤젤레스', SJC:'산호세', SFO:'샌프란시스코', SEA:'시애틀', PDX:'포틀랜드',
+		ORD:'시카고', DFW:'댈러스', IAD:'워싱턴 D.C.', JFK:'뉴욕', EWR:'뉴어크', ATL:'애틀랜타',
+		YYZ:'토론토', YVR:'밴쿠버', LHR:'런던', FRA:'프랑크푸르트', AMS:'암스테르담', CDG:'파리'
+	};
+	function coloName(trace){
+		var match = /^colo=([A-Z]{3})\r?$/m.exec(trace);
+		if(!match) return 'Cloudflare 데이터센터 확인 불가';
+		var code = match[1];
+		return 'Cloudflare · ' + (cities[code] ? cities[code] + ' (' + code + ')' : '데이터센터 ' + code);
+	}
+	function setupColo(){
+		var label = document.getElementById('chat-latency');
+		var tip = document.getElementById('chat-colo');
+		if(!label || !tip || label.onmouseenter) return;
+		var request;
+		function hide(){
+			if(request) request.abort();
+			request = null;
+			tip.style.display = 'none';
+		}
+		async function show(){
+			hide();
+			var probe = request = new AbortController();
+			var box = label.getBoundingClientRect();
+			tip.style.top = (box.bottom + 4) + 'px';
+			tip.style.right = Math.max(4, window.innerWidth - box.right) + 'px';
+			tip.textContent = 'Cloudflare 데이터센터 확인 중…';
+			tip.style.display = 'block';
+			var timeout = _setTimeout(function(){ probe.abort(); }, 4000);
+			try {
+				var result = await fetch('/cdn-cgi/trace', {cache:'no-store', credentials:'omit', signal:probe.signal});
+				var name = coloName(result.ok ? await result.text() : '');
+				if(request === probe) tip.textContent = name;
+			} catch(error) {
+				if(request === probe) tip.textContent = coloName('');
+			} finally {
+				clearTimeout(timeout);
+			}
+		}
+		label.onmouseenter = label.onfocus = show;
+		label.onmouseleave = label.onblur = hide;
+	}
+	var timer, pending, sequence = 0, lastReply = 0;
+	function display(ms){
+		var label = document.getElementById('chat-latency');
+		if(!label) return;
+		label.textContent = ms == null ? '—' : ms + ' ms';
+		label.style.color = ms == null ? '#69736b' : ms < 80 ? '#27743b' : ms < 150 ? '#a05a00' : '#c12d32';
+	}
+	function activeSocket(){
+		return rws && rws.readyState === 1 ? rws : ws;
+	}
+	function measure(){
+		var label = document.getElementById('chat-latency');
+		var socket = activeSocket();
+		if(!label) return;
+		if(!socket || socket.readyState !== 1) display();
+		if(lastReply && performance.now() - lastReply >= 3000) display();
+		pending = null;
+		if(!socket || socket.readyState !== 1) return;
+		var id = ++sequence;
+		pending = {id: id, socket: socket, sent: performance.now()};
+		socket.send(JSON.stringify({type:'chatLatency', id:id}));
+	}
+	return {
+		start: function(){
+			clearInterval(timer);
+			display();
+			measure();
+			setupColo();
+			timer = _setInterval(measure, 1000);
+		},
+		stop: function(){
+			clearInterval(timer);
+			pending = null;
+			display();
+		},
+		reply: function(id){
+			if(!pending || pending.id !== id || pending.socket !== activeSocket()) return;
+			lastReply = performance.now();
+			display(Math.round(lastReply - pending.sent));
+			pending = null;
+		}
+	};
+})();
 var spamWarning = 0;
 var spamCount = 0;
 // var smile = 94, tag = 35;
@@ -3003,6 +3123,11 @@ function showDialog($d, noToggle){
 }
 function applyOptions(opt){
 	$data.opts = opt;
+	$("#disable-filter").prop("checked", opt.uncensored === true);
+	if(ws && ws.readyState === 1) send("displayFilter", {disabled: opt.uncensored === true}, true);
+	if(rws && rws.readyState === 1) send("displayFilter", {disabled: opt.uncensored === true});
+	$("#lag-guard").prop('checked', !!opt.lagguard);
+	if(window.kkutuSyncLagGuard) window.kkutuSyncLagGuard();
 	
 	$data.muteBGM = $data.opts.mb;
 	$data.muteEff = $data.opts.me;
@@ -3012,6 +3137,8 @@ function applyOptions(opt){
 	$("#deny-invite").attr('checked', $data.opts.di);
 	$("#deny-whisper").attr('checked', $data.opts.dw);
 	$("#deny-friend").attr('checked', $data.opts.df);
+	$("#disable-notifications").prop('checked', !!$data.opts.noNotifications);
+	if(window.kkutuFriendUI) window.kkutuFriendUI.render();
 	$("#auto-ready").attr('checked', $data.opts.ar);
 	$("#sort-user").attr('checked', $data.opts.su);
 	$("#only-waiting").attr('checked', $data.opts.ow);
@@ -3035,12 +3162,52 @@ function checkInput(){
 }
 // P1.1.2: refresh-rate adaptive gameplay display (not a game-logic timer).
 // requestAnimationFrame follows the display refresh rate; elapsed milliseconds keep time honest.
+// Keep elapsed time independent of the rendering cadence.
+var gameFrames = window.kkutuGameFrames = (function(){
+    var period = 1000 / 30;
+    var pending = new Set();
+    var timer = null, next = 0;
+    function limited(){
+        return !!(($data.opts && $data.opts.lagguard) ||
+            ($data.room && $data.room.opts && $data.room.opts.lagguard));
+    }
+    function flush(){
+        timer = null;
+        var now = window.performance.now();
+        next = Math.max(next + period, now + period / 2);
+        var batch = Array.from(pending);
+        pending.clear();
+        batch.forEach(function(job){ if(!job.cancelled) job.callback(now); });
+    }
+    function request(callback){
+        if(!limited()) return window.requestAnimationFrame(callback);
+        var job = {callback:callback, cancelled:false};
+        pending.add(job);
+        if(timer === null){
+            var now = window.performance.now();
+            if(next <= now) next = now + period;
+            timer = window.setTimeout(flush, Math.max(1, Math.round(next - now)));
+        }
+        return job;
+    }
+    function cancel(job){
+        if(typeof job === 'number') return window.cancelAnimationFrame(job);
+        if(!job) return;
+        job.cancelled = true;
+        pending.delete(job);
+        if(!pending.size && timer !== null){
+            window.clearTimeout(timer);
+            timer = null;
+        }
+    }
+    return {request:request, cancel:cancel, limited:limited};
+})();
 var _peSmoothTurnTimer = null;
 function stopSmoothTurnTimer(){
     var timer = _peSmoothTurnTimer;
     if(timer){
         timer.active = false;
-        if(timer.frame != null && window.cancelAnimationFrame) window.cancelAnimationFrame(timer.frame);
+        if(timer.frame != null && window.cancelAnimationFrame) gameFrames.cancel(timer.frame);
         if(timer.fallback != null) clearInterval(timer.fallback);
         _peSmoothTurnTimer = null;
     }
@@ -3077,7 +3244,7 @@ function startSmoothTurnTimer(){
         // game-mode turnGoing() callback remains throttled, so quiz/crossword
         // BGM and heavy DOM work never run 240 times per second.
         paintSmoothClockBars();
-        if(timer.active && useFrame) timer.frame = window.requestAnimationFrame(frame);
+        if(timer.active && useFrame) timer.frame = gameFrames.request(frame);
     }
     function paintSmoothClockBars(){
         if(!$data || !$data.room || !$stage || !$stage.game) return;
@@ -3112,8 +3279,8 @@ function startSmoothTurnTimer(){
         var modeName = room && MODE && MODE[room.mode];
         return modeName && RULE && RULE[modeName] && RULE[modeName].rule;
     }
-    if(useFrame) timer.frame = window.requestAnimationFrame(frame);
-    else timer.fallback = _setInterval(function(){ frame(); }, 16);
+    if(useFrame) timer.frame = gameFrames.request(frame);
+    else timer.fallback = _setInterval(function(){ frame(); }, gameFrames.limited() ? 33 : 16);
     return timer;
 }
 
@@ -3174,12 +3341,15 @@ function connectToRoom(chan, rid){
 		if(rws) rws.close();
 	});
 	rws.onopen = function(e){
+		chatLatency.start();
+		if($data.opts && $data.opts.uncensored === true) send("displayFilter", {disabled:true});
 		console.log("room-conn", chan, rid);
 	};
 	rws.onmessage = _onMessage;
 	rws.onclose = function(e){
 		console.log("room-disc", chan, rid);
 		rws = undefined;
+		if(ws && ws.readyState === 1) chatLatency.start();
 		// Failed federation room WebSockets must never leave a permanent spinner.
 		if(!$data.room && $stage.loading && $stage.loading.is(':visible')){
 			loading();
@@ -3238,7 +3408,16 @@ function p111bApplyGuestTitles(titles){
     $stage.chatBtn.attr('title','게스트: /명령어 및 게임 답안 입력 가능 (일반 채팅·귓속말 제한)');
 }
 
+function showGuestLoginNotice(message){
+	if(document.body.classList.contains("guest-login-required")) return;
+	document.body.classList.add("guest-login-required");
+	$("#Loading").hide();
+	$("#Intro").stop(true, true).css("opacity", 1).show();
+	$("#intro-text").text("로그인이 필요합니다.");
+	window.parkeolruAlert(message);
+}
 async function onMessage(data){
+	if(data.type === 'chatLatency') return chatLatency.reply(data.id);
 	var i;
 	var $target;
 
@@ -3262,6 +3441,8 @@ async function onMessage(data){
 			$data.guest = data.guest;
 			p111bApplyGuestTitles(data.guestRoomTitles);
 			$data.admin = data.admin;
+			$data.forceJoin = false;
+			if($data.opts && $data.opts.uncensored === true) send("displayFilter", {disabled:true}, true);
 			$data.users = data.users;
 			$data.robots = {};
 			$data.rooms = data.rooms;
@@ -3276,11 +3457,13 @@ async function onMessage(data){
 			$data.requireNickname = data.requireNickname === true;
 			$data.box = data.box;
 			var selfProfile = $data.users[$data.id] && $data.users[$data.id].profile;
-			$('#use-user-profile').prop('checked', !!selfProfile && selfProfile.useMoremi === false).prop('disabled', !!data.guest);
+			$('#use-user-profile').prop('checked', !useMoremiForUser($data.users[$data.id])).prop('disabled', !!data.guest || !approvedAvatar($data.users[$data.id]));
 			if(data.test) alert(L['welcomeTestServer']);
 			if(location.hash[1]) tryJoin(location.hash.slice(1));
 			updateUI(undefined, true);
 			welcome();
+			chatLatency.start();
+			if(window.kkutuFriendUI) window.kkutuFriendUI.refreshNotifications();
 			if($data.requireNickname){
 				$("#first-nickname").val("");
 				$("#first-nickname-error").text("");
@@ -3317,13 +3500,13 @@ async function onMessage(data){
 			updateUserList(true);
 			if($data.room) updateRoom($data.room.gaming);
 			if(data.id == $data.id && $data.users[$data.id]){
-				$('#use-user-profile').prop('checked', $data.users[$data.id].profile.useMoremi === false);
+				$('#use-user-profile').prop('checked', !useMoremiForUser($data.users[$data.id])).prop('disabled', !approvedAvatar($data.users[$data.id]));
 				updateMe();
 			}
 			if($stage.dialog.profile.is(':visible') && $data._profiled == data.id && $data.users[data.id]){
 				var focused = $data.users[data.id];
 				renderUserAvatar($('.profile-moremi'), focused);
-				$('.profile-image').toggle(!useMoremiForUser(focused));
+				$('.profile-image').css('background-image', approvedAvatar(focused) ? 'url('+approvedAvatar(focused)+')' : 'none').toggle(!useMoremiForUser(focused));
 			}
 			break;
 		case 'moremiSetting':
@@ -3333,7 +3516,7 @@ async function onMessage(data){
 				if(previous) applyOwnMoremiChoice(previous.before);
 				else {
 					var current = $data.users && $data.users[$data.id];
-					$('#use-user-profile').prop('checked', !!current && current.profile && current.profile.useMoremi === false);
+					$('#use-user-profile').prop('checked', !useMoremiForUser(current));
 				}
 				alert('사용자 프로필 표시 설정 저장에 실패했습니다. DB 연결 및 서버 로그를 확인해 주세요.');
 			}else if(typeof data.enabled === 'boolean'){
@@ -3375,6 +3558,7 @@ async function onMessage(data){
 			}
 			break;
 		case 'yell':
+			if(data.community && $data.opts && $data.opts.noNotifications) break;
 			yell(data.value);
 			notice(data.value, L['yell']);
 			break;
@@ -3389,7 +3573,7 @@ async function onMessage(data){
 			if(data.notice){
 				notice(L['error_' + data.code]);
 			}else{
-				chat(data.profile || { title: L['robot'] }, data.value, data.from, data.timestamp);
+				chat(data.profile || { title: L['robot'] }, data.value, data.from, data.timestamp, data.chatBypass);
 			}
 			break;
 		case 'roomStuck':
@@ -3414,7 +3598,10 @@ async function onMessage(data){
 		case 'user':
 			$data.setUser(data.id, data);
             if($('#CommunityDiag').is(':visible'))updateCommunity();
-			if($data.room) updateUI($data.room.id == data.place);
+			if($data.room && $data.room.id == data.place){
+				if($data.room.gaming) updateRoom(true);
+				else updateUI(true);
+			}
 			break;
 		case 'friends':
             $data._friends={};
@@ -3425,6 +3612,10 @@ async function onMessage(data){
             $data._friends=$data._friends||{};
             $data._friends[data.id]={server:data.stat==="on"?data.s:false};
             updateCommunity();
+            break;
+        case 'communityNotice':
+        case 'communityList':
+            if(window.kkutuFriendUI) window.kkutuFriendUI.notifications(data);
             break;
         case 'friendState':
             if(window.kkutuFriendUI)window.kkutuFriendUI.receive(data);
@@ -3543,6 +3734,11 @@ async function onMessage(data){
 			}
 			break;
 		case 'error':
+			if(data.code === 449){
+				if(ws) ws.onclose = null;
+				if(rws) rws.onclose = null;
+				return showGuestLoginNotice(data.message);
+			}
 			i = data.message || "";
 			if(data.code == 401){
 				/* 로그인
@@ -3830,7 +4026,8 @@ function processRoom(data){
 					$lib.Crossword.turnStart(data, true);
 				}
 				for(i in data.spec){
-					$data.users[i].game.score = data.spec[i];
+					if($data.users[i] && $data.users[i].game) $data.users[i].game.score = data.spec[i];
+					if($data["_s"+i]) updateScore(i, data.spec[i]);
 				}
 			}
 		}
@@ -3862,6 +4059,8 @@ function getOnly(){
 	return $data.place ? (($data.room.gaming || $data.resulting) ? "for-gaming" : ($data.master ? "for-master" : "for-normal")) : "for-lobby";
 }
 function updateUI(myRoom, refresh){
+	if(window.kkutuFriendUI) window.kkutuFriendUI.updateBadge();
+	if(window.kkutuSyncLagGuard) window.kkutuSyncLagGuard();
 /*
 	myRoom이 undefined인 경우: 상점/결과 확인
 	myRoom이 true/false인 경우: 그 외
@@ -3878,7 +4077,9 @@ function updateUI(myRoom, refresh){
 	if(only == "for-gaming" && !myRoom) return;
 	if($data.practicing) only = "for-gaming";
 	
+	// Restore navigation before updating the individual panels.
 	$(".kkutu-menu button").hide();
+	$(".kkutu-menu ."+only).show();
 	for(i in $stage.box) $stage.box[i].hide();
 	$stage.box.me.show();
 	$stage.box.chat.show().width(790).height(190);
@@ -3936,7 +4137,6 @@ function updateUI(myRoom, refresh){
 	}
 	$data._only = only;
 	setLocation($data.place);
-	$(".kkutu-menu ."+only).show();
 }
 function animModified(cls){
 	$(cls).addClass("room-head-modified");
@@ -3959,7 +4159,7 @@ function checkRoom(modify){
 	}
 	if(modify){
 		for(i in arr){
-			if(arr[i] != OBJ) $data.users[arr[i]].game.ready = false;
+			if(arr[i] != OBJ && $data.users[arr[i]] && $data.users[arr[i]].game) $data.users[arr[i]].game.ready = false;
 		}
 		notice(L['hasModified']);
 	}
@@ -3982,7 +4182,7 @@ function checkRoom(modify){
 	}
 	if($data._master != $data.room.master){
 		u = $data.users[$data.room.master];
-		notice((u.profile.title || u.profile.name) + L['hasMaster']);
+		if(u && u.profile) notice((u.profile.title || u.profile.name) + L['hasMaster']);
 	}
 	$data._players = $data.room.players.toString();
 	$data._master = $data.room.master;
@@ -3999,7 +4199,7 @@ function updateMe(){
 	renderUserAvatar(".my-image", my);
 	// $(".my-image").css('background-image', "url('"+my.profile.image+"')");
 	$(".my-stat-level").replaceWith(getLevelImage(my.data.score).addClass("my-stat-level"));
-	$(".my-stat-name").html(badWords(my.profile.title || my.profile.name));
+	$(".my-stat-name").text(badWords(my.profile.title || my.profile.name));
 	$(".my-stat-record").html(L['globalWin'] + " " + gw + L['W']);
 	$(".my-stat-ping").html(commify(my.money) + L['ping']);
 	$(".my-okg .graph-bar").width(($data._playTime % 600000) / 6000 + "%");
@@ -4031,7 +4231,7 @@ function updateUserList(refresh){
 			len++;
 			arr.push($data.users[i]);
 		}
-		arr.sort(function(a, b){ return b.data.score - a.data.score; });
+		arr.sort(function(a, b){ return (b.data && b.data.score || 0) - (a.data && a.data.score || 0); });
 		refresh = true;
 	}else{
 		arr = $data.users;
@@ -4048,7 +4248,7 @@ function updateUserList(refresh){
 		$stage.dialog.inviteList.empty();
 		for(i in arr){
 			o = arr[i];
-			if(o.robot) continue;
+			if(!o || o.robot || !o.data || !o.profile) continue;
 			
 			$stage.lobby.userList.append(userListBar(o));
 			if(o.place == 0) $stage.dialog.inviteList.append(userListBar(o, true));
@@ -4063,7 +4263,7 @@ function userListBar(o, forInvite){
 		.append($avatar = $("<div>").addClass("jt-image moremi users-image"))
 		.append(getLevelImage(o.data.score).addClass("users-level"))
 		// .append($("<div>").addClass("jt-image users-from").css('background-image', "url('/img/kkutu/"+o.profile.type+".png')"))
-		.append($("<div>").addClass("users-name").html(badWords(o.profile.title || o.profile.name)))
+		.append($("<div>").addClass("users-name").text(badWords(o.profile.title || o.profile.name)))
 		.on('click', function(e){
 			requestInvite($(e.currentTarget).attr('id').slice(12));
 		});
@@ -4072,7 +4272,7 @@ function userListBar(o, forInvite){
 		.append($avatar = $("<div>").addClass("jt-image moremi users-image"))
 		.append(getLevelImage(o.data.score).addClass("users-level"))
 		// .append($("<div>").addClass("jt-image users-from").css('background-image', "url('/img/kkutu/"+o.profile.type+".png')"))
-		.append($("<div>").addClass("users-name ellipse").html(badWords(o.profile.title || o.profile.name)))
+		.append($("<div>").addClass("users-name ellipse").text(badWords(o.profile.title || o.profile.name)))
 		.on('click', function(e){
 			requestProfile($(e.currentTarget).attr('id').slice(11));
 		});
@@ -4142,7 +4342,7 @@ function normalGameUserBar(o){
 		.append($m = $("<div>").addClass("moremi game-user-image"))
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").html(badWords(o.profile.title || o.profile.name)))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").text(badWords(o.profile.title || o.profile.name)))
 			.append($("<div>").addClass("expl").html(L['LEVEL'] + " " + getLevel(o.data.score)))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
@@ -4158,7 +4358,7 @@ function miniGameUserBar(o){
 	var $R = $("<div>").attr('id', "game-user-"+o.id).addClass("game-user")
 		.append($("<div>").addClass("game-user-title")
 			.append(getLevelImage(o.data.score).addClass("game-user-level"))
-			.append($bar = $("<div>").addClass("game-user-name ellipse").html(badWords(o.profile.title || o.profile.name)))
+			.append($bar = $("<div>").addClass("game-user-name ellipse").text(badWords(o.profile.title || o.profile.name)))
 		)
 		.append($n = $("<div>").addClass("game-user-score"));
 	if(o.id == $data.id) $bar.addClass("game-user-my-name");
@@ -4173,6 +4373,22 @@ function getAIProfile(level){
 		image: "/img/kkutu/robot.png"
 	};
 }
+function roomParticipant(entry){
+	var id = entry && entry.id != null ? entry.id : entry;
+	if(id == null || typeof id === 'object') return null;
+	var user = $data._replay ? $rec.users[id] : ($data.users[id] || $data.robots[id]);
+	if(!user && entry && typeof entry === 'object') user = entry;
+	if(user && user.robot && !user.profile){
+		user.profile = getAIProfile(user.level);
+		$data.robots[id] = user;
+	}
+	if(user && user.game && user.data && user.profile) return user;
+	// A room update may arrive before the corresponding user packet.
+	return Object.assign({}, user, {
+		id: id, game: user && user.game || {}, data: user && user.data || {score: 0},
+		profile: user && user.profile || {title: '…'}, equip: user && user.equip || {}
+	});
+}
 function updateRoom(gaming){
 	var i, o, $r;
 	var $y, $z;
@@ -4186,21 +4402,32 @@ function updateRoom(gaming){
 	setRoomHead($(".RoomBox .product-title"), $data.room);
 	setRoomHead($(".GameBox .product-title"), $data.room);
 	if(gaming){
-		$r = $(".GameBox .game-body").empty();
-		// updateScore(true);
-		for(i in $data.room.game.seq){
-			if($data._replay){
-				o = $rec.users[$data.room.game.seq[i]] || $data.room.game.seq[i];
-			}else{
-				o = $data.users[$data.room.game.seq[i]] || $data.robots[$data.room.game.seq[i].id] || $data.room.game.seq[i];
-			}
-			if(o.robot && !o.profile){
-				o.profile = getAIProfile(o.level);
-				$data.robots[o.id] = o;
-			}
-			$r.append(renderer(o));
-			updateScore(o.id, o.game.score || 0);
+		$r = $(".GameBox .game-body");
+		var oldRows = $r.children(".game-user");
+		var seq = $data.room.game.seq || [];
+		// Keep the final board while the results dialog is open.
+		if($data.resulting && !seq.length) return;
+		var participants = seq.map(roomParticipant).filter(Boolean);
+		var unchanged = oldRows.length === participants.length && participants.every(function(user, index){
+			return oldRows[index].id === 'game-user-' + user.id &&
+				!oldRows[index].classList.contains('waiting-for-profile');
+		});
+		if(!unchanged){
+			var active = oldRows.filter(".game-user-current").attr("id");
+			var rows = document.createDocumentFragment();
+			participants.forEach(function(user){
+				var row = renderer(user);
+				if(row.attr("id") === active) row.addClass("game-user-current");
+				if(user.profile.title === '…') row.addClass('waiting-for-profile');
+				rows.appendChild(row[0]);
+			});
+			oldRows.remove();
+			$r.append(rows);
 		}
+		participants.forEach(function(user){
+			var state = $data["_s"+user.id];
+			if(!unchanged || !state || !state.$obj.children().length) updateScore(user.id, getScore(user.id));
+		});
 		clearTimeout($data._jamsu);
 		delete $data._jamsu;
 	}else{
@@ -4208,8 +4435,8 @@ function updateRoom(gaming){
 		spec = $data.users[$data.id].game.form == "S";
 		// 참가자
 		for(i in $data.room.players){
-			o = $data.users[$data.room.players[i]] || $data.room.players[i];
-			if(!o.game) continue;
+			o = roomParticipant($data.room.players[i]);
+			if(!o) continue;
 			
 			var prac = o.game.practice ? ('/' + L['stat_practice']) : '';
 			var spec = (o.game.form == "S") ? ('/' + L['stat_spectate']) : false;
@@ -4226,7 +4453,7 @@ function updateRoom(gaming){
 				)
 				.append($("<div>").addClass("room-user-title")
 					.append(getLevelImage(o.data.score).addClass("room-user-level"))
-					.append($bar = $("<div>").addClass("room-user-name").html(badWords(o.profile.title || o.profile.name)))
+					.append($bar = $("<div>").addClass("room-user-name").text(badWords(o.profile.title || o.profile.name)))
 				).on('click', function(e){
 					requestProfile($(e.currentTarget).attr('id').slice(10));
 				})
@@ -4256,7 +4483,7 @@ function updateRoom(gaming){
 			delete $data._jamsu;
 		}
 	}
-	if($stage.dialog.profile.is(':visible')){
+	if(!gaming && $stage.dialog.profile.is(':visible') && !$stage.dialog.dress.is(':visible')){
 		requestProfile($data._profiled);
 	}
 }
@@ -4274,6 +4501,8 @@ function updateScore(id, score){
 		cancelScoreAnimation(o);
 		o.$obj = selectById("game-user-" + id).find(".game-user-score");
 		o.goal = score;
+		// The same visible score still needs painting on a replacement element.
+		o._peScoreShown = undefined;
 	}else{
 		o = $data["_s"+id] = {
 			$obj: selectById("game-user-" + id).find(".game-user-score"),
@@ -4328,7 +4557,7 @@ function updateScore(id, score){
 }
 function cancelScoreAnimation(o){
 	if(o.timer != null){
-		if(o._peScoreRAF && window.cancelAnimationFrame) window.cancelAnimationFrame(o.timer);
+		if(o._peScoreRAF && window.cancelAnimationFrame) gameFrames.cancel(o.timer);
 		else clearTimeout(o.timer);
 	}
 	o.timer = null;
@@ -4349,8 +4578,8 @@ function animateScore(o, timestamp){
 	if(o._peScoreShown !== visible){ drawScore(o.$obj, visible); o._peScoreShown = visible; }
 	if(o.now === o.goal){ o.timer = null; o._peScoreLast = 0; return; }
 	o._peScoreRAF = supportsRAF;
-	if(supportsRAF) o.timer = window.requestAnimationFrame(function(t){ animateScore(o, t); });
-	else o.timer = addTimeout(animateScore, 16, o);
+	if(supportsRAF) o.timer = gameFrames.request(function(t){ animateScore(o, t); });
+	else o.timer = addTimeout(animateScore, gameFrames.limited() ? 33 : 16, o);
 }
 function drawScore($obj, score){
 	var i, sc = (score > 99999) ? (zeroPadding(Math.round(score * 0.001), 4) + 'k') : zeroPadding(score, 5);
@@ -4631,7 +4860,7 @@ function requestRoomInfo(id){
 		
 		$pls.append($("<div>").addClass("ri-player")
 			.append($moremi = $("<div>").addClass("moremi rip-moremi"))
-			.append($p = $("<div>").addClass("ellipse rip-title").html(badWords(p.profile.title || p.profile.name)))
+			.append($p = $("<div>").addClass("ellipse rip-title").text(badWords(p.profile.title || p.profile.name)))
 			.append($("<div>").addClass("rip-team team-" + rd.t).html($("#team-" + rd.t).html()))
 			.append($("<div>").addClass("rip-form").html(L['pform_' + rd.f]))
 		);
@@ -4644,20 +4873,21 @@ function requestRoomInfo(id){
 	$stage.dialog.roomInfo.show();
 }
 function requestProfile(id){
+	if($data.room && $data.room.gaming) return;
 	var o = $data.users[id] || $data.robots[id];
 	var $rec = $("#profile-record").empty();
 	var $pi, $ex;
 	var i;
 	
-	if(!o){
+	if(!o || !o.profile || !o.data){
 		notice(L['error_405']);
 		return;
 	}
 	$("#ProfileDiag .dialog-title").text(badWords(o.profile.title || o.profile.name) + L['sProfile']);
 	$(".profile-head").empty().append($pi = $("<div>").addClass("moremi profile-moremi"))
 		.append($("<div>").addClass("profile-head-item")
-			.append(getImage(o.profile.image).addClass("profile-image").toggle(!useMoremiForUser(o)))
-			.append($("<div>").addClass("profile-title ellipse").html(badWords(o.profile.title || o.profile.name))
+			.append(getImage(approvedAvatar(o)).addClass("profile-image").toggle(!useMoremiForUser(o)))
+			.append($("<div>").addClass("profile-title ellipse").text(badWords(o.profile.title || o.profile.name))
 				.append($("<label>").addClass("profile-tag").html(" #" + o.id.toString().substr(0, 5)))
 			)
 		)
@@ -4738,16 +4968,19 @@ function clearGame(){
 	$data._relay = false;
 }
 function gameReady(){
+	$stage.dialog.profile.hide();
+	$stage.dialog.dress.hide();
+	$stage.dialog.charFactory.hide();
+	delete $data._profiled;
 	var i, u;
 	
 	for(i in $data.room.players){
-		if($data._replay){
-			u = $rec.users[$data.room.players[i]] || $data.room.players[i];
-		}else{
-			u = $data.users[$data.room.players[i]] || $data.robots[$data.room.players[i].id];
-		}
-		u.game.score = 0;
-		delete $data["_s"+$data.room.players[i]];
+		var player = $data.room.players[i];
+		var id = player && player.id != null ? player.id : player;
+		u = $data._replay ? $rec.users[id] : ($data.users[id] || $data.robots[id]);
+		if(u && u.game) u.game.score = 0;
+		if($data["_s"+id]) cancelScoreAnimation($data["_s"+id]);
+		delete $data["_s"+id];
 	}
 	delete $data.lastFail;
 	$data.failCombo = 0;
@@ -4959,7 +5192,8 @@ function startRecord(title){
 	for(i in $data.room.players){
 		var o;
 		
-		u = $data.users[$data.room.players[i]] || $data.room.players[i];
+		u = roomParticipant($data.room.players[i]);
+		if(!u) continue;
 		o = { id: u.id, score: 0 };
 		if(u.robot){
 			o.id = u.id;
@@ -5043,12 +5277,16 @@ function turnError(code, text){
 	}, 1800);
 }
 function getScore(id){
-	if($data._replay) return $rec.users[id].game.score;
-	else return ($data.users[id] || $data.robots[id]).game.score;
+	var user = $data._replay ? $rec.users[id] : ($data.users[id] || $data.robots[id]);
+	var state = $data["_s"+id];
+	if(state && Number.isFinite(state.goal)) return state.goal;
+	return user && user.game && Number.isFinite(user.game.score) ? user.game.score : 0;
 }
 function addScore(id, score){
-	if($data._replay) $rec.users[id].game.score += score;
-	else ($data.users[id] || $data.robots[id]).game.score += score;
+	var user = $data._replay ? $rec.users[id] : ($data.users[id] || $data.robots[id]);
+	var total = getScore(id) + (Number.isFinite(score) ? score : 0);
+	if(user && user.game) user.game.score = total;
+	if($data["_s"+id]) $data["_s"+id].goal = total;
 }
 function drawObtainedScore($uc, $sc){
 	$uc.append($sc);
@@ -5090,7 +5328,7 @@ function roundEnd(result, data){
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($p = $("<div>").addClass("result-board-rank").html(r.rank + 1))
 			.append(getLevelImage(sc).addClass("result-board-level"))
-			.append($("<div>").addClass("result-board-name").html(badWords(o.profile.title || o.profile.name)))
+			.append($("<div>").addClass("result-board-name").text(badWords(o.profile.title || o.profile.name)))
 			.append($("<div>").addClass("result-board-score")
 				.html(data.scores ? (L['avg'] + " " + commify(data.scores[r.id]) + L['kpm']) : (commify(r.score || 0) + L['PTS']))
 			)
@@ -5228,7 +5466,7 @@ function drawRanking(ranks){
 		$b.append($o = $("<div>").addClass("result-board-item")
 			.append($("<div>").addClass("result-board-rank").html(r.rank + 1))
 			.append(getLevelImage(r.score).addClass("result-board-level"))
-			.append($("<div>").addClass("result-board-name").html(badWords(o.profile.title || o.profile.name)))
+			.append($("<div>").addClass("result-board-name").text(badWords(o.profile.title || o.profile.name)))
 			.append($("<div>").addClass("result-board-score").html(commify(r.score) + L['PTS']))
 			.append($("<div>").addClass("result-board-reward").html(""))
 			.append($v = $("<div>").addClass("result-board-lvup").css('display', me ? "block" : "none")
@@ -5374,7 +5612,7 @@ function vibrate(level){
 	level = Number(level) || 0;
 	if (!middle || level < 1) return;
 	if (!window.requestAnimationFrame) return;
-	if (_peLongShakeFrame) window.cancelAnimationFrame(_peLongShakeFrame);
+	if (_peLongShakeFrame) gameFrames.cancel(_peLongShakeFrame);
 	var generation = ++_peLongShakeGeneration;
 	var start = null;
 	var duration = Math.min(1200, Math.max(440, 450 + level * 10));
@@ -5388,14 +5626,14 @@ function vibrate(level){
 		var offset = Math.sin((timestamp - start) * 0.052) * amplitude * envelope;
 		middle.style.setProperty('--p112-long-shake-y', offset.toFixed(3) + 'px');
 		if (progress < 1) {
-			_peLongShakeFrame = window.requestAnimationFrame(frame);
+			_peLongShakeFrame = gameFrames.request(frame);
 		} else {
 			_peLongShakeFrame = 0;
 			middle.style.removeProperty('--p112-long-shake-y');
 			middle.classList.remove('p112-long-shake-active');
 		}
 	}
-	_peLongShakeFrame = window.requestAnimationFrame(frame);
+	_peLongShakeFrame = gameFrames.request(frame);
 }
 function pushDisplay(text, mean, theme, wc, freeWordSerial){
 	var len;
@@ -5421,6 +5659,20 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial){
 	var tick = $data.turnTime / 96;
 	var sg = $data.turnTime / 12;
 	
+	// Batch glyphs due in the same frame without changing their beat timing.
+	var frames = gameFrames.limited() && window.performance && window.requestAnimationFrame;
+	var due = [], started = frames ? window.performance.now() : 0;
+	function onWordFrame(callback, delay){
+		if(!frames) return addTimeout.apply(null, arguments);
+		var args = Array.prototype.slice.call(arguments, 2);
+		due.push({at:delay, run:function(){ callback.apply(null, args); }});
+		if(due.length === 1) gameFrames.request(reveal);
+	}
+	function reveal(now){
+		var elapsed = now - started;
+		while(due.length && due[0].at <= elapsed) due.shift().run();
+		if(due.length) gameFrames.request(reveal);
+	}
 	$stage.game.display.empty();
 	if(beat){
 		ta = 'As' + $data._speed;
@@ -5441,10 +5693,10 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial){
 				.addClass("display-text")
 				.css({ 'float': isRev ? "right" : "left", 'margin-top': -6, 'font-size': 36 })
 				.hide()
-				.html(isRev ? text.charAt(len - j - 1) : text.charAt(j))
+				.text(isRev ? text.charAt(len - j - 1) : text.charAt(j))
 			);
 			j++;
-			addTimeout(function($l, snd){
+			onWordFrame(function($l, snd){
 				if(freeDisplayExpired()) return;
 				var anim = { 'margin-top': 0 };
 				
@@ -5483,13 +5735,13 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial){
 		}
 		for(i=0; i<len; i++){
 			var offset = isRev ? (len - i - 1) : i;
-			addTimeout(revealLetter, Number(i) * sg / len, text[offset]);
+			onWordFrame(revealLetter, Number(i) * sg / len, text[offset]);
 		}
 	}
-	addTimeout(function(){
+	onWordFrame(function(){
 		var expired = freeDisplayExpired();
 		if(!expired) for(i=0; i<3; i++){
-			addTimeout(function(v){
+			onWordFrame(function(v){
 				if(freeDisplayExpired()) return;
 				if(isKKT){
 					if(v == 1) return;
@@ -5500,7 +5752,7 @@ function pushDisplay(text, mean, theme, wc, freeWordSerial){
 					.animate({ 'font-size': 20 }, tick);
 			}, i * tick * 2, i);
 		}
-		addTimeout(pushHistory, tick * 4, text, mean, theme, wc, freeWordSerial);
+		onWordFrame(pushHistory, tick * 4, text, mean, theme, wc, freeWordSerial);
 		if(!expired && !isKKT) playSound(kkt);
 	}, sg);
 }
@@ -5525,7 +5777,7 @@ function pushHistory(text, mean, theme, wc, freeWordSerial){
 		.addClass("ellipse history-item")
 		.width(0)
 		.animate({ width: 200 })
-		.html(text)
+		.text(text)
 	);
     if(freeWordSerial != null) $v.attr('data-free-word-serial', String(freeWordSerial));
 	$w = $stage.game.history.children();
@@ -5851,7 +6103,7 @@ async function tryJoin(id){
 	var pw;
 	
 	if(!$data.rooms[id]) return;
-	if($data.rooms[id].password){
+	if($data.rooms[id].password && !($data.admin && $data.forceJoin)){
 		pw = (await window.parkeolruPrompt(L['putPassword']));
 		if(!pw) return;
 	}
@@ -5870,6 +6122,7 @@ function forkChat(){
 	$stage.chat.scrollTop(999999999);
 }
 function badWords(text){
+	if($data.opts && $data.opts.uncensored === true) return String(text == null ? "" : text);
 	return window.ParkEolruContentFilter ? window.ParkEolruContentFilter.mask(text) : String(text).replace(BAD, function(m){ return "*".repeat(Array.from(m).length); });
 }
 function chatBalloon(text, id, flag){
@@ -5893,7 +6146,7 @@ function chatBalloon(text, id, flag){
 		$obj.animate({ 'opacity': 0 }, 500, function(){ $obj.remove(); });
 	}, 2500);
 }
-function chat(profile, msg, from, timestamp){
+function chat(profile, msg, from, timestamp, bypass){
 	var time = timestamp ? new Date(timestamp) : new Date();
 	var equip = $data.users[profile.id] ? $data.users[profile.id].equip : {};
 	var $bar, $msg, $item;
@@ -5904,7 +6157,7 @@ function chat(profile, msg, from, timestamp){
 		if($data.opts.dw) return;
 		if($data._wblock[from]) return;
 	}
-	msg = badWords(msg);
+	if(bypass !== true) msg = badWords(msg);
 	playSound('k');
 	stackChat();
 	if(!mobile && $data.room){
@@ -5998,6 +6251,8 @@ function iImage(key, sObj){
 		}
 	}else if(typeof sObj == "string") sObj = { _id: "def", group: sObj, options: {} };
 	obj = $data.shop[key] || sObj;
+	if(!obj || !obj.group) return '';
+	if(!obj.options) obj = Object.assign({}, obj, {options: {}});
 	gif = obj.options.hasOwnProperty('gif') ? ".gif" : ".png";
 	if(obj.group.slice(0, 3) == "BDG") return "/img/kkutu/moremi/badge/" + obj._id + gif;
 	return (obj.group.charAt(0) == 'M')
@@ -6043,7 +6298,7 @@ function drawObtain(data){
 	$("#obtain-name").html(iName(data.key));
 }
 // Keep the local preview in sync without waiting for the database round-trip.
-// The original OAuth avatar URL remains in the profile, and other clients still
+// Only approved avatars are displayed. Other clients still
 // receive changes through the server's public updateUser broadcast.
 function applyOwnMoremiChoice(enabled){
     var own = $data.users && $data.users[$data.id];
@@ -6052,7 +6307,7 @@ function applyOwnMoremiChoice(enabled){
     if($data.usersR && $data.usersR[$data.id] && $data.usersR[$data.id].profile){
         $data.usersR[$data.id].profile.useMoremi = enabled;
     }
-    $('#use-user-profile').prop('checked', !enabled);
+    $('#use-user-profile').prop('checked', !useMoremiForUser(own));
     updateMe();
     updateUserList(true);
     if($data.room) updateRoom($data.room.gaming);
@@ -6061,21 +6316,25 @@ function applyOwnMoremiChoice(enabled){
         $('.profile-image').toggle(!useMoremiForUser(own));
     }
 }
-// Central avatar renderer. Account preference is public; OAuth photo is kept intact.
+// Central avatar renderer. Account preference is public; Only approved custom images are eligible.
+function approvedAvatar(user){
+    var url = user && user.profile && user.profile.customAvatar;
+    return typeof url === 'string' && /^\/profile-image\/[a-f0-9]{64}\/[a-f0-9]{32}\.png$/.test(url) ? url : '';
+}
 function useMoremiForUser(user){
-    return !user || !user.profile || user.robot || user.profile.useMoremi !== false;
+    return !user || !user.profile || user.robot || !approvedAvatar(user) || user.profile.useMoremi !== false;
 }
 function renderUserAvatar(target, user){
     var $avatar = $(target).empty();
     var equipped = (user && user.equip) || {};
-    if(useMoremiForUser(user) || !user.profile.image){
+    if(useMoremiForUser(user)){
         renderMoremi($avatar, equipped);
         return;
     }
     $avatar.append($('<img>').addClass('moremies moremi-body')
-        .attr('src', user.profile.image)
+        .attr('src', approvedAvatar(user))
         .css({ width: '100%', height: '100%', 'object-fit': 'cover' }));
-    // Badge remains visible over the OAuth profile photo.
+    // Badge remains visible over the approved image.
     if(equipped.BDG){
         $avatar.append($('<img>').addClass('moremies moremi-badge')
             .attr('src', iImage(equipped.BDG))

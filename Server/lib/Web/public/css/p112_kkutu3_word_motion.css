@@ -354,3 +354,16 @@
     0%, 4% { opacity: 1; }
     27%, 100% { opacity: 0; }
 }
+
+
+/* Fixed mouth, single-line words. The history retains the complete text. */
+.jjoriping.p112-k3-word-motion.lag-guard:not(.cw) > .jjoDisplayBar,
+.jjoriping.p112-k3-word-motion.lag-guard:not(.cw) .jjo-display {
+    transition: none !important;
+    animation: none !important;
+}
+.jjoriping.p112-k3-word-motion.lag-guard:not(.cw) .jjo-display {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}

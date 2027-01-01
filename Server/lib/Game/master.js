@@ -45,7 +45,7 @@ var ROOM = {};
 var T_ROOM = {};
 var T_USER = {};
 
-var SID;
+var SID, channels, Community;
 var WDIC = {};
 
 const DEVELOP = exports.DEVELOP = global.test || false;
@@ -353,6 +353,10 @@ Cluster.on('message', function(worker, msg){
 			}
 			break;
 		case "room-go":
+			if(DIC[msg.target] && DIC[msg.target].place != msg.id){
+				if(msg.removed) delete ROOM[msg.id];
+				break;
+			}
 			if(ROOM[msg.id] && DIC[msg.target]){
 				ROOM[msg.id].go(DIC[msg.target]);
 			}else{
@@ -404,7 +408,7 @@ Cluster.on('message', function(worker, msg){
 	}
 });
 exports.init = function(_SID, CHAN){
-	SID = _SID;
+	SID = _SID; channels = CHAN;
 	MainDB = require('../Web/db');
 	MainDB.ready = function(redis,pgPool){
         // Revoke all game connections whose login was deleted, including other devices.
@@ -420,6 +424,7 @@ exports.init = function(_SID, CHAN){
             });
         }, 2000);
         Friends = new FriendService(pgPool,DIC,SID,JLog);
+        Community = require('./p115-community')(MainDB,DIC,JLog);
         setInterval(function(){
             for(var id in DIC){
                 var client=DIC[id];
@@ -483,10 +488,6 @@ exports.init = function(_SID, CHAN){
 
 				/* Enhanced User Block System [E] */
 				
-				if(DIC[$c.id]){
-					DIC[$c.id].sendError(408);
-					DIC[$c.id].socket.close();
-				}
 				if(DEVELOP && !Const.TESTER.includes($c.id)){
 					$c.sendError(500);
 					$c.socket.close();
@@ -527,11 +528,13 @@ exports.init = function(_SID, CHAN){
 					return;
 				}
 				$c.refresh().then(function(ref){
+					if(socket.readyState !== 1) return;
+					// Only this server can reclaim its own stale presence record.
+					if(ref.result === 409 && String(ref.black) === String(SID)) ref.result = 200;
 					/* Enhanced User Block System [S] */
 					let isBlockRelease = false;
 					
 					if(ref.blockedUntil < Date.now()) {
-						DIC[$c.id] = $c;
 						MainDB.users.update([ '_id', $c.id ]).set([ 'blockedUntil', 0 ], [ 'black', null ]).on();
 						JLog.info(`사용자 #${$c.id}의 이용제한이 해제되었습니다.`);
 						isBlockRelease = true;
@@ -541,6 +544,12 @@ exports.init = function(_SID, CHAN){
 					/* Enhanced User Block System [S] */
 					if(ref.result == 200 || isBlockRelease){
 					/* Enhanced User Block System [E] */
+						const previous = DIC[$c.id];
+						if(previous && previous !== $c){
+							previous.sendError(408);
+							previous.detach(408);
+							previous.socket.terminate();
+						}
 						DIC[$c.id] = $c;
 						DNAME[($c.profile.title || $c.profile.name).replace(/\s/g, "")] = $c.id;
 						if(!$c.guest) MainDB.users.update([ '_id', $c.id ]).set([ 'server', SID ]).on();
@@ -649,12 +658,23 @@ function processClientRequest($c, msg) {
 	
 	switch (msg.type) {
 		case 'adminCommand':
-            if($c.admin)Moderation.execute($c,msg.value,DIC,KKuTu.publish);
+            if($c.admin){
+                const previous = Moderation.canBypass($c);
+                Moderation.execute($c,msg.value,DIC,KKuTu.publish,MainDB.users,Community.announce);
+                if(previous !== Moderation.canBypass($c)){
+                    for(const channel in channels){
+                        channels[channel].send({type:'chat-bypass',id:$c.id,enabled:Moderation.canBypass($c)});
+                    }
+                }
+            }
             break;
         case 'yell':
             return;
 		case 'refresh':
 			$c.refresh();
+			break;
+		case 'displayFilter':
+			$c.uncensored = msg.disabled === true;
 			break;
 		case 'talk':
 			if ($c.guest) return $c.sendError(401);
@@ -671,7 +691,8 @@ function processClientRequest($c, msg) {
 			if ($c.admin) {
 				if (!processAdmin($c.id, msg.value)) break;
 			}
-			msg.value = ContentFilter.mask(msg.value);
+			const rawChat = msg.value;
+			if(!Moderation.canBypass($c)) msg.value = ContentFilter.mask(rawChat);
 			checkTailUser($c.id, $c.place, msg);
 			if (msg.whisper) {
 				msg.whisper.split(',').forEach(v => {
@@ -679,15 +700,19 @@ function processClientRequest($c, msg) {
 						temp.send('chat', {
 							from: $c.profile.title || $c.profile.name,
 							profile: $c.profile,
-							value: msg.value
+							value: msg.value, rawChat: rawChat, chatBypass: Moderation.canBypass($c)
 						});
 					} else {
 						$c.sendError(424, v);
 					}
 				});
 			} else {
-				$c.chat(msg.value);
+				$c.chat(rawChat);
 			}
+			break;
+		case 'communityList':
+		case 'communityRead':
+			if(Community) Community.handle($c,msg);
 			break;
 		case 'friendList':
 		case 'friendAdd':
@@ -776,6 +801,9 @@ function processClientRequest($c, msg) {
 		case 'setMoremi':
 			// The master owns account settings. Never trust profile objects from clients.
 			if($c.guest || !$c.profile || typeof msg.enabled !== 'boolean') return;
+			if(!msg.enabled && !ProfileStore.publicAvatar($c.id)){
+				return $c.send('moremiSetting', {error:403});
+			}
 			MainDB.users.update([ '_id', $c.id ]).set([ 'useMoremi', msg.enabled ]).on(function(){
 				$c.useMoremi = msg.enabled;
 				$c.updateProfile({ useMoremi: msg.enabled });
@@ -812,9 +840,13 @@ function processClientRequest($c, msg) {
 	}
 }
 
-KKuTu.onClientClosed = function($c, code){
+KKuTu.onClientClosed = function($c, code, room){
+	if(DIC[$c.id] !== $c) return;
 	delete DIC[$c.id];
-	if($c._error != 409) MainDB.users.update([ '_id', $c.id ]).set([ 'server', "" ]).on();
+	if(room && channels[room.channel]){
+		channels[room.channel].send({type:'disconnect-player', target:$c.id, roomId:room.id});
+	}
+	if(!$c.guest && code !== 408) MainDB.users.update([ '_id', $c.id ], [ 'server', SID ]).set([ 'server', "" ]).on();
 	if($c.profile) delete DNAME[($c.profile.title || $c.profile.name || "").replace(/\s/g, "")];
 	if($c.socket) $c.socket.removeAllListeners();
 	if($c.friends) narrateFriends($c.id, $c.friends, "off");

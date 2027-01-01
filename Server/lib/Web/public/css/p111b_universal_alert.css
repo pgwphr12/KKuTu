@@ -100,3 +100,26 @@
 #p111b-global-alert { transform-origin: 0 0; }
 /* Its existing translate(-50%, -50%) is composed after individual scale;
  * origin 0 0 keeps the visual center fixed throughout the expansion. */
+
+/* Keep the login link available above the game loading artwork. */
+.guest-login-required #Middle > :not(#Intro),
+.guest-login-required #Bottom,
+.guest-login-required #Loading {
+  display: none !important;
+}
+.guest-login-required #Intro {
+  display: block !important;
+  opacity: 1 !important;
+}
+.guest-login-required #intro-text {
+  color: white;
+  text-shadow: 0 1px 4px #18202c, 0 0 6px #18202c;
+}
+.guest-login-required #p111b-ui-dialog-overlay {
+  backdrop-filter: blur(3px);
+  background: rgba(12, 20, 25, .36) !important;
+}
+.guest-login-required #p111b-ui-dialog-overlay .p111b-ui-dialog-message {
+  text-align: center !important;
+  word-break: keep-all;
+}

@@ -28,18 +28,93 @@ function ip(value) {
 function address(info) {
     return ip((info.socket || info.connection || {}).remoteAddress);
 }
+function recordPunishment(record, type, release, name, operator, reason, until, now) {
+    const history = Array.isArray(record.banHistory) ? record.banHistory : [];
+    const category = value => value === '뮤트' || value === 'IP차단' ? value : '밴';
+    const last = history.findLast(entry => !entry.action && category(entry.type) === category(type));
+    const active = last && !last.endedAt && (!last.until || last.until > now);
+    if (active) {
+        last.endedAt = now;
+        last.result = release ? '해제' : '변경';
+    }
+    if (release) {
+        history.push({
+            name: name === '비공개' && active ? last.name : name,
+            operator, reason:reason || '사유 없음', at:now, until:0,
+            type:(active ? last.type : type) + ' 해제', action:'release'
+        });
+    } else {
+        history.push({name, operator, reason:reason || '사유 없음', at:now, until, type});
+    }
+    record.banHistory = history;
+}
+function setBan(group, id, release, duration, name, operator, reason) {
+    const record = read(group, id);
+    const now = Date.now();
+    if (release && !record.banned && !(record.bannedUntil > now)) return false;
+    const type = group === 'ips' ? 'IP 밴' : duration || (release && record.bannedUntil > now) ? '임시밴' : '영구밴';
+    record.banned = !release && !duration;
+    record.bannedUntil = !release && duration ? now + duration : 0;
+    recordPunishment(record, type, release, name, operator, reason, record.bannedUntil, now);
+    save(group,id,record);
+    return true;
+}
+function setMute(id, release, name, operator, reason) {
+    const record = read('users', id);
+    if (Boolean(record.muted) === !release) return false;
+    record.muted = !release;
+    recordPunishment(record, '뮤트', release, name, operator, reason, 0, Date.now());
+    save('users',id,record);
+    return true;
+}
+function setLoginOnly(ip, release, name, operator, reason) {
+    const record = read('ips',ip);
+    if (Boolean(record.loginOnly) === !release) return false;
+    record.loginOnly = !release;
+    recordPunishment(record, 'IP차단', release, name, operator, reason, 0, Date.now());
+    save('ips',ip,record);
+    return true;
+}
+function listPunishments(now = Date.now()) {
+    const items = [];
+    for (const group of ['users','ips']) {
+        const dir = path.join(root,group);
+        if (!fs.existsSync(dir)) continue;
+        for (const fileName of fs.readdirSync(dir)) {
+            if (!/^[a-f0-9]{64}\.json$/.test(fileName)) continue;
+            const record = JSON.parse(fs.readFileSync(path.join(dir,fileName),'utf8'));
+            if (!Array.isArray(record.banHistory)) continue;
+            for (const entry of record.banHistory) {
+                items.push({
+                    name: entry.name, operator:entry.operator, type:entry.type,
+                    reason:entry.reason || "사유 없음",
+                    at:entry.at, until:entry.until, endedAt:entry.endedAt, action:entry.action,
+                    status:entry.action === "release" ? "해제" : entry.endedAt ? entry.result : entry.until && entry.until <= now ? '만료' : '적용 중'
+                });
+            }
+        }
+    }
+    return items.sort((a,b) => b.at - a.at);
+}
+const guestNetwork = require('./p114-guest-network');
+const loginNotice = '[#449] 로그인하지 않은 상태에서는 해외 IP, 공개 프록시 또는 로그인이 필요한 IP로 접속할 수 없습니다.\n접속 위치를 확인할 수 없는 경우에도 로그인이 필요합니다.\n우측 상단의 로그인 버튼을 눌러 로그인해 주세요.';
+function guestRestricted(ip, block){
+    return block.loginOnly === true || guestNetwork.requiresLogin(ip);
+}
 function restriction(client) {
     const user = read('users', client.id);
     const block = client.remoteAddress ? read('ips', client.remoteAddress) : {};
     if (user.banned || block.banned) return '차단된 계정 또는 IP입니다.';
-    if (block.loginOnly && client.guest) return '이 IP에서는 로그인 후 게임에 참여할 수 있습니다.';
+    if (user.bannedUntil > Date.now()) return '임시 차단된 계정입니다. 해제 시각 ' +
+        new Date(user.bannedUntil).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'});
+    if (client.guest && guestRestricted(client.remoteAddress, block)) return loginNotice;
     return '';
 }
 function muted(client) { return read('users', client.id).muted === true || client.noChat; }
 function avatar(id) { return read('avatars', id); }
 function publicAvatar(id) {
     const record = avatar(id);
-    return record.mode === 'custom' && record.approved ? '/profile-image/' + key(id) + '/' + record.approved.token + '.png' : '';
+    return record.approved && record.approved.token ? '/profile-image/' + key(id) + '/' + record.approved.token + '.png' : '';
 }
 function records() {
     try {
@@ -86,7 +161,7 @@ function png(data) {
     // Only IHDR, IDAT and IEND are retained. Other embedded metadata is removed.
     return Buffer.concat(encoded).toString('base64');
 }
-module.exports={read,save,key,ip,address,restriction,muted,avatar,publicAvatar,records,findAvatar,png};
+module.exports={guestRestricted,loginNotice,read,save,setBan,setMute,setLoginOnly,listPunishments,key,ip,address,restriction,muted,avatar,publicAvatar,records,findAvatar,png};
 
 module.exports.removeAvatar = function(id) {
     fs.rmSync(file('avatars', id), {force:true});

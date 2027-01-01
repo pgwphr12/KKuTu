@@ -52,7 +52,8 @@ exports.OPTIONS = {
 	'stk': { name: "StackKill" },
 	'njg': { name: "NoMidJoin" },
 	'ngs': { name: "NoGuest" },
-    'sol': { name: "Solo" }
+    'sol': { name: "Solo" },
+    'lag': { name: "LagGuard" }
 };
 exports.MOREMI_PART = [ 'back', 'eye', 'mouth', 'shoes', 'clothes', 'head', 'lhand', 'rhand', 'front' ];
 exports.CATEGORIES = [ "all", "spec", "skin", "badge", "head", "eye", "mouth", "clothes", "hs", "back" ];
@@ -214,7 +215,7 @@ for (const [code, lang] of [['KBB','ko'], ['EBB','en']]) {
 // Room admission options apply to every mode; stack-kill protection only to word chains.
 Object.keys(exports.RULE).forEach(function(key){
     var rule = exports.RULE[key];
-    rule.opts.push('njg', 'ngs', 'sol');
+    rule.opts.push('njg', 'ngs', 'sol', 'lag');
     if(rule.rule === 'Classic') {
         rule.opts.push('stk');
         if(rule.lang === 'ko') rule.opts.push('rdu', 'fdu');

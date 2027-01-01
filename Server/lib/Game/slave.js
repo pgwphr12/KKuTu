@@ -41,6 +41,7 @@ var Lizard = require('../sub/lizard');
 var MainDB = require('../Web/db');
 var JLog = require('../sub/jjlog');
 var Moderation = require('./p114-admin');
+var ContentFilter = require('../Web/public/js/p111b_content_filter.js');
 var ProfileStore = require('../sub/p114-private');
 var SessionGuard = require('../sub/p114-session');
 var GLOBAL = require('../sub/global.json');
@@ -126,6 +127,11 @@ process.on('uncaughtException', function(err){
 });
 process.on('message', function(msg){
 	switch(msg.type){
+		case "disconnect-player":
+			if(DIC[msg.target] && DIC[msg.target].place == msg.roomId){
+				DIC[msg.target].socket.terminate();
+			}
+			break;
 		case "broadcast":
 			if(msg.event == "updateUser" && msg.data && DIC[msg.data.id]){
 				var target = DIC[msg.data.id];
@@ -153,7 +159,13 @@ process.on('message', function(msg){
 			if(!DIC[msg.target]) break;
 			DIC[msg.target].sendError(msg.code);
 			break;
-		case "room-reserve":
+		case "chat-bypass":
+            if(DIC[msg.id] && DIC[msg.id].admin) DIC[msg.id].chatBypass = msg.enabled === true;
+            for(const key in RESERVED){
+                if(RESERVED[key].expectedUserId === msg.id) RESERVED[key].chatBypass = msg.enabled === true;
+            }
+            break;
+        case "room-reserve":
 			if(!RESERVED[msg.session]){
 				RESERVED[msg.session] = {
 					profile: msg.profile,
@@ -162,6 +174,7 @@ process.on('message', function(msg){
 					spec: msg.spec,
 					pass: msg.pass,
                     forceJoin: msg.forceJoin === true,
+                    chatBypass: msg.chatBypass === true,
 					_expiration: setTimeout(function(tg, create){
 						process.send({ type: "room-expired", id: msg.room.id, create: create });
 						delete RESERVED[tg];
@@ -225,6 +238,7 @@ Server.on('connection', function(socket, info){
         $c = new KKuTu.Client(socket, profile, key);
 		$c.admin = GLOBAL.ADMIN.indexOf($c.id) != -1;
         $c.forceJoin = $c.admin && reserve.forceJoin === true;
+        $c.chatBypass = $c.admin && reserve.chatBypass === true;
 		
 		/* Enhanced User Block System [S] */
 		$c.remoteAddress = Const.WAF
@@ -249,17 +263,20 @@ Server.on('connection', function(socket, info){
 			});
 		}
 		/* Enhanced User Block System [E] */
-		if(DIC[$c.id]){
-			DIC[$c.id].send('error', { code: 408 });
-			DIC[$c.id].socket.close();
-		}
 		if(DEVELOP && !Const.TESTER.includes($c.id)){
 			$c.send('error', { code: 500 });
 			$c.socket.close();
 			return;
 		}
 		$c.refresh().then(function(ref){
+			if(socket.readyState !== 1) return;
 			if(ref.result == 200){
+				const previous = DIC[$c.id];
+				if(previous && previous !== $c){
+					previous.sendError(408);
+					previous.detach(408);
+					previous.socket.terminate();
+				}
 				DIC[$c.id] = $c;
 				DNAME[($c.profile.title || $c.profile.name).replace(/\s/g, "")] = $c.id;
 				
@@ -300,6 +317,9 @@ KKuTu.onClientMessage = function($c, msg){
 		case 'refresh':
 			$c.refresh();
 			break;
+		case 'displayFilter':
+			$c.uncensored = msg.disabled === true;
+			break;
 		case 'talk':
 			if($c.guest && !msg.relay) return $c.sendError(401);
 			if(!msg.value) return;
@@ -335,7 +355,7 @@ KKuTu.onClientMessage = function($c, msg){
 					process.send({ type: "tail-report", id: $c.id, chan: CHAN, place: $c.place, msg: msg });
 					msg.whisper.split(',').forEach(v => {
 						if(temp = DIC[DNAME[v]]){
-							temp.send('chat', { from: $c.profile.title || $c.profile.name, profile: $c.profile, value: msg.value });
+							temp.send('chat', { from: $c.profile.title || $c.profile.name, profile: $c.profile, rawChat: msg.value, value: Moderation.canBypass($c) ? msg.value : ContentFilter.mask(msg.value), chatBypass: Moderation.canBypass($c) });
 						}else{
 							$c.sendError(424, v);
 						}
@@ -515,7 +535,8 @@ KKuTu.onClientMessage = function($c, msg){
 			break;
 	}
 };
-KKuTu.onClientClosed = function($c, code){
+KKuTu.onClientClosed = function($c, code, room){
+	if(DIC[$c.id] !== $c) return;
 	delete DIC[$c.id];
 	if($c.profile) delete DNAME[($c.profile.title || $c.profile.name || "").replace(/\s/g, "")];
 	if($c.socket) $c.socket.removeAllListeners();

@@ -6,23 +6,28 @@
     "use strict";
     if(!$ || !$.fx || !$.fx.tick || !$.timers ||
        !window.requestAnimationFrame || !window.cancelAnimationFrame) return;
-    var originalStart = $.fx.start;
-    var originalStop = $.fx.stop;
+    function schedule(){
+        return window.kkutuGameFrames ? window.kkutuGameFrames.request(pulse) : window.requestAnimationFrame(pulse);
+    }
     var running = false;
     var nextFrame = null;
     function pulse(){
         nextFrame = null;
         if(!running) return;
         $.fx.tick();
-        if(running && $.timers.length){ nextFrame = window.requestAnimationFrame(pulse); }
+        if(running && $.timers.length){ nextFrame = schedule(); }
         else running = false;
     }
     $.fx.start = function(timer){
-        if(!running){ running = true; nextFrame = window.requestAnimationFrame(pulse); }
+        if(!running){ running = true; nextFrame = schedule(); }
         if(timer) timer.id = nextFrame;
     };
     $.fx.stop = function(){
         running = false;
-        if(nextFrame !== null){ window.cancelAnimationFrame(nextFrame); nextFrame = null; }
+        if(nextFrame !== null){
+            if(window.kkutuGameFrames) window.kkutuGameFrames.cancel(nextFrame);
+            else window.cancelAnimationFrame(nextFrame);
+            nextFrame = null;
+        }
     };
 })(window, window.jQuery);

@@ -56,7 +56,7 @@
             var room = window.$data && window.$data.room;
             return !!(room && window.MODE && ['XBB','KBB','EBB'].includes(window.MODE[room.mode]));
         }
-        function canAnimate() { return !isCrossword() && (isWordMotionMode() || isFreeMode()); }
+        function canAnimate() { return !panel.classList.contains('lag-guard') && !isCrossword() && (isWordMotionMode() || isFreeMode()); }
         function canMeasure() { return canAnimate(); }
         function visible() { return !!panel.getClientRects().length && panel.getBoundingClientRect().width > 0; }
         function recordBase() {
@@ -352,6 +352,7 @@
         // Ignore them once a glyph has appeared, and coalesce structural
         // changes / first reveal into one requestAnimationFrame callback.
         function onDisplayMutations(changes) {
+            if (panel.classList.contains('lag-guard')) return;
             var needsUpdate = false;
             for (var i = 0; i < changes.length; i++) {
                 var m = changes[i];
@@ -384,6 +385,33 @@
         observer = new window.MutationObserver(onDisplayMutations);
         observeText();
         installHeightPrediction();
+        window.kkutuSyncLagGuard = function () {
+            var data = window.$data;
+            var enabled = !!(data && ((data.opts && data.opts.lagguard) ||
+                (data.room && data.room.opts && data.room.opts.lagguard)));
+            if (enabled === panel.classList.contains('lag-guard')) return;
+            panel.classList.toggle('lag-guard', enabled);
+            if (enabled) {
+                if (rafId) window.cancelAnimationFrame(rafId);
+                if (observationFrame) window.cancelAnimationFrame(observationFrame);
+                rafId = observationFrame = 0;
+                window.clearTimeout(settleMeasureTimer);
+                window.clearTimeout(freeMeasureTail);
+                settleMeasureTimer = freeMeasureTail = 0;
+                restoreFlight();
+                panel.classList.remove('k3-shut');
+                display.classList.remove('k3-accepted', 'p112-k3-word-beat', 'p112-k3-reverse', 'p112-k3-consuming', 'p112-k3-mouth-open');
+                panelHeight = 0;
+                lastWrapLines = 1;
+                panel.style.removeProperty('height');
+                bar.style.removeProperty('--p112-k3-bar-height');
+                display.style.removeProperty('--p112-k3-ink-height');
+                display.style.removeProperty('font-size');
+            } else {
+                scheduleMeasure(true);
+            }
+        };
+        window.kkutuSyncLagGuard();
 
         // Called by the browser exactly after legacy pushHistory() inserts its node.
         // No change to the original pushHistory() scheduling.

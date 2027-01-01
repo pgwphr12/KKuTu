@@ -300,6 +300,8 @@ ROUTES.forEach(function(v){
 	require(`./routes/${v}`).run(Server, WebInit.page);
 });
 require('./routes/wordportal').run(Server, WebInit.page, require('./routes/p115-board').actor);
+require('../sub/p114-guest-network').start();
+require('./routes/punishments').run(Server);
 Server.get("/", function(req, res){
 	var server = req.query.server;
 	var wantsGame = (server !== undefined && Const.MAIN_PORTS[server]);
@@ -332,10 +334,10 @@ Server.get("/", function(req, res){
 		var authenticated = SessionGuard.authenticated($doc && $doc.profile);
 		// 게스트도 일반 게임 서버에 접속할 수 있습니다.
         // /unified/join 의 별도 로그인 정책은 이 라우트에서 변경하지 않습니다.
-        var loginRequired = false;
         var ipPolicy=require("../sub/p114-private").read('ips',moderationIp);
         if(wantsGame && ipPolicy.banned)return res.status(403).send('이 IP는 게임 이용이 제한되었습니다.');
-        if(wantsGame && ipPolicy.loginOnly && !authenticated)return res.redirect('/login');
+        const loginRequired = !!(wantsGame && !authenticated && require('../sub/p114-private').guestRestricted(moderationIp,ipPolicy));
+        if(loginRequired) res.set('Cache-Control','no-store');
 
 		if(authenticated){
 			$doc.profile.sid = req.session.id;
@@ -351,6 +353,7 @@ Server.get("/", function(req, res){
 		page(req, res, wantsGame ? "kkutu" : "portal", {
 			'_page': "kkutu",
 			'loginRequired': loginRequired,
+			'loginNotice': loginRequired ? require('../sub/p114-private').loginNotice : '',
 			'authenticated': authenticated,
 			'_id': wantsGame && authenticated ? 'auth-' + id : id,
 			'PORT': Const.WAF_GATEWAY ? (Const.EDGE_PORT || 443) : ((Const.MASTER_PORTS && Const.MASTER_PORTS[server]) || Const.MAIN_PORTS[server]),

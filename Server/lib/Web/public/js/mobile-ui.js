@@ -4,7 +4,7 @@
     const root = document.documentElement;
     const labels = {
         NewRoomBtn:'방 만들기', QuickRoomBtn:'빠른 입장', SettingBtn:'설정',
-        CommunityBtn:'친구', SpectateBtn:'관전', SetRoomBtn:'방 설정',
+        CommunityBtn:'커뮤니티', SpectateBtn:'관전', SetRoomBtn:'방 설정',
         DictionaryBtn:'사전', InviteBtn:'초대', PracticeBtn:'연습',
         ReadyBtn:'준비', StartBtn:'시작', ExitBtn:'나가기', ReplayBtn:'리플레이',
         LeaderboardBtn:'랭킹'

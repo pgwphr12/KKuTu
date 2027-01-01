@@ -1,0 +1,46 @@
+doctype html
+html(lang='ko')
+  head
+    meta(charset='utf-8')
+    meta(name='viewport', content='width=device-width, initial-scale=1')
+    title 처벌 내역 - 파얼끄투
+    link(rel='stylesheet', href='/css/p115-board.css?v=1')
+    link(rel='stylesheet', href='/css/punishments.css?v=2')
+  body
+    header.board-top
+      nav.wrap.top-nav(aria-label='메인 메뉴')
+        a.brand(href='/') 파얼끄투
+        a.nav-link(href='/') 홈
+        a.nav-link.selected(href='/punishments', aria-current='page') 처벌 내역
+    main.wrap.board
+      .board-heading
+        h1 처벌 내역
+        span 한국 시간
+      if items.length
+        .panel.punishments
+          .punishment-row.punishment-head
+            span 대상
+            span 처벌 담당
+            span 종류
+            span 적용 시각
+            span 종료 시각
+            span 상태
+            span 사유
+          each item in items
+            .punishment-row
+              span(data-label='대상')= item.name
+              span(data-label='처벌 담당')= item.operator
+              span(data-label='종류')= item.type
+              span(data-label='적용 시각')= item.start
+              span(data-label='종료 시각')= item.end
+              span(data-label='상태', class=item.status === '적용 중' ? 'active-ban' : '')= item.status
+              span.punishment-reason(data-label='사유')= item.reason
+        if pages > 1
+          nav.punishment-pages(aria-label='페이지')
+            if page > 1
+              a(href='/punishments?page=' + (page - 1)) 이전
+            span= page + ' / ' + pages
+            if page < pages
+              a(href='/punishments?page=' + (page + 1)) 다음
+      else
+        p.panel.no-punishments 등록된 처벌 내역이 없습니다.

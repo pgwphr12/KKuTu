@@ -19,6 +19,8 @@
 $(document).ready(function(){
 	var i;
 	
+	var loginNotice = $("#Intro").attr("data-login-notice");
+	if(loginNotice) return showGuestLoginNotice(loginNotice);
 	$data.PUBLIC = $("#PUBLIC").html() == "true";
 	$data.URL = $("#URL").html();
 	$data.ROOM_PORT = $("#ROOM_PORT").html();
@@ -254,6 +256,24 @@ $(document).ready(function(){
 			return false;
 		}
 	});
+	// Open chat before the browser handles the quick-find shortcut.
+	document.addEventListener('keydown', function(event){
+		if(event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey ||
+			event.isComposing || event.defaultPrevented) return;
+		var talk = $stage.talk[0], target = event.target;
+		if(!talk || talk.disabled || talk.readOnly || target === talk ||
+			target.isContentEditable || $(target).closest('input,textarea,select,[role="textbox"]').length) return;
+		if($('.dialog:visible, [role="alertdialog"]:visible, [aria-modal="true"]:visible').length) return;
+		if(mobile && !$stage.talk.is(':visible')){
+			var chat = document.getElementById('MobileChat');
+			if(chat && chat.getAttribute('aria-pressed') !== 'true') chat.click();
+		}
+		if(!$stage.talk.is(':visible')) return;
+		event.preventDefault();
+		if(event.repeat) return;
+		talk.focus();
+		talk.setSelectionRange(talk.value.length, talk.value.length);
+	}, true);
 	$stage.talk.on('drop', function(e){
 		if($data.room) if($data.room.gaming){
 			e.preventDefault();
@@ -291,7 +311,7 @@ $(document).ready(function(){
 		var slashWord = !!($data.room && $data.room.opts && $data.room.opts.unknown &&
             ($stage.game.here.is(':visible') || $data._relay) &&
             String($data._char||'').charAt(0)==='/' && o.value.length>1 && !/\s/.test(o.value) &&
-            !/^\/(공지|뮤트|뮤트해제|밴|밴해제|ip밴|ip차단|강제참여|청소|차단|무시|id|ㄱ|ㄹ|ㄷ|ㄷㄷ|귓|답|e|ee|r|f|cls)$/i.test(o.value));
+            !/^\/(관리자|임시밴|검열우회|공지|뮤트|뮤트해제|밴|밴해제|ip밴|ip차단|강제참여|청소|차단|무시|id|ㄱ|ㄹ|ㄷ|ㄷㄷ|귓|답|e|ee|r|f|cls)$/i.test(o.value));
         if(o.value[0] == "/" && !slashWord){
 			o.cmd = o.value.split(" ");
 			runCommand(o.cmd);
@@ -396,7 +416,6 @@ $(document).ready(function(){
 		showDialog($stage.dialog.setting);
 	});
 	$stage.menu.community.on('click', function(e){
-		if($data.guest) return fail(451);
 		showDialog($stage.dialog.community);
         if(window.kkutuFriendUI)window.kkutuFriendUI.open(true);
 	});
@@ -647,7 +666,10 @@ $(document).ready(function(){
 			di: $("#deny-invite").is(":checked"),
 			dw: $("#deny-whisper").is(":checked"),
 			df: $("#deny-friend").is(":checked"),
+			noNotifications: $("#disable-notifications").is(":checked"),
 			ar: $("#auto-ready").is(":checked"),
+			uncensored: $("#disable-filter").is(":checked"),
+			lagguard: $("#lag-guard").is(":checked"),
 			su: $("#sort-user").is(":checked"),
 			ow: $("#only-waiting").is(":checked"),
 			ou: $("#only-unlock").is(":checked")
@@ -659,14 +681,13 @@ $(document).ready(function(){
     $('#use-user-profile').on('change',function(){
         if($data.guest)return;
         var own=$data.users[$data.id],desired=!this.checked;
+        if(!desired && !approvedAvatar(own)){
+            this.checked=false;
+            return;
+        }
         $data._moremiPending={before:own.profile.useMoremi!==false,desired:desired};
         applyOwnMoremiChoice(desired);
         send('setMoremi',{enabled:desired},true);
-    });
-    $('#profile-image-source').on('change',function(){
-        var val=this.value;
-        $.ajax({url:'/profile-image/mode',method:'POST',contentType:'application/json',data:JSON.stringify({mode:val})})
-            .done(refreshAvatarChoices).fail(function(){notice('먼저 이미지를 승인받아 주세요.');refreshAvatarChoices();});
     });
     $('#profile-image-submit').on('click',async function(){
         var file=$('#profile-image-file')[0].files[0],button=this;
@@ -1072,6 +1093,7 @@ $(document).ready(function(){
 			onMessage(JSON.parse(e.data));
 		};
 		ws.onclose = function(e){
+			chatLatency.stop();
 			var ct = L['closed'] + " (#" + e.code + ")";
 			
 			if(rws) rws.close();

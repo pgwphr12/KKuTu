@@ -18,7 +18,7 @@ function writeAllowed(req,res,operator) {
     if(!host || host!==req.get('host') || req.get('sec-fetch-site')==='cross-site'){res.status(403).json({error:'잘못된 요청입니다.'});return false;}
     return true;
 }
-function status(r){return {mode:r.mode||'account',pending:!!r.pending,approved:!!r.approved,rejected:r.rejected||false};}
+function status(r){return {mode:r.approved?'custom':'moremi',pending:!!r.pending,approved:!!r.approved,rejected:r.rejected||false};}
 function image(res,record){
     if(!record)return res.sendStatus(404);
     res.set({'Content-Type':'image/png','X-Content-Type-Options':'nosniff','Cache-Control':'private, no-store'});
@@ -42,7 +42,7 @@ exports.run=function(app){
     app.post('/profile-image/mode',(req,res)=>{
         if(!writeAllowed(req,res))return;
         const p=user(req),r=Store.avatar(p.id),mode=req.body.mode;
-        if(!['account','custom'].includes(mode) || (mode==='custom'&&!r.approved))return res.status(400).json({error:'관리자 승인 후 사용할 수 있습니다.'});
+        if(mode!=='custom' || !r.approved)return res.status(400).json({error:'관리자 승인 후 사용할 수 있습니다.'});
         r.id=p.id;r.mode=mode;Store.save('avatars',p.id,r);res.json(status(r));
     });
     app.get('/profile-image/:hash/:version.png',(req,res)=>{
@@ -71,7 +71,7 @@ exports.run=function(app){
         if(!r.id)return res.sendStatus(404);
         if(action==='revoke'){
             if(!r.approved||r.approved.token!==token)return res.sendStatus(409);
-            delete r.approved;r.mode='account';
+            delete r.approved;delete r.mode;
         }else{
             if(!r.pending||r.pending.token!==token)return res.sendStatus(409);
             if(action==='approve'){r.approved=r.pending;r.rejected=false;}
